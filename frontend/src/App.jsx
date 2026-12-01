@@ -15,9 +15,10 @@ import SubSystemsPanel from "./components/SubSystemsPanel";
 import AggregatedChart from "./components/AggregatedChart";
 import RulesTable from "./components/RulesTable";
 import CriteriaStudio from "./components/CriteriaStudio";
+import FinalRulesView from "./components/FinalRulesView";
 
-const STORAGE_KEY_VARS = "scoutlab_fuzzy_variables_v1";
-const STORAGE_KEY_REGLES = "scoutlab_fuzzy_regles_v1";
+const STORAGE_KEY_VARS = "scoutlab_fuzzy_variables_v2";
+const STORAGE_KEY_REGLES = "scoutlab_fuzzy_regles_v2";
 
 function chargerDepuisStorage(cle, fallback) {
   try {
@@ -30,20 +31,49 @@ function chargerDepuisStorage(cle, fallback) {
   }
 }
 
+function construireNoeudValeurs(noeud, exSection) {
+  const comps = noeud.composantes || [];
+  if (comps.length === 0) {
+    if (exSection !== undefined && typeof exSection !== "object") {
+      return String(exSection);
+    }
+    return String(Number(((noeud.min + noeud.max) / 2).toFixed(2)));
+  }
+  const res = {};
+  for (const c of comps) {
+    const subEx = exSection && typeof exSection === "object" ? exSection[c.key] : undefined;
+    res[c.key] = construireNoeudValeurs(c, subEx);
+  }
+  return res;
+}
+
+function synchroniserNoeudValeurs(noeud, existant, exSection) {
+  const comps = noeud.composantes || [];
+  if (comps.length === 0) {
+    if (existant !== undefined && typeof existant !== "object") {
+      return existant;
+    }
+    if (exSection !== undefined && typeof exSection !== "object") {
+      return String(exSection);
+    }
+    return String(Number(((noeud.min + noeud.max) / 2).toFixed(2)));
+  }
+  const base = existant && typeof existant === "object" ? existant : {};
+  const next = {};
+  for (const c of comps) {
+    const subEx = exSection && typeof exSection === "object" ? exSection[c.key] : undefined;
+    next[c.key] = synchroniserNoeudValeurs(c, base[c.key], subEx);
+  }
+  return next;
+}
+
 function construireValeursInitiales(varsList, exemple = EXEMPLES[0]) {
   const vals = {};
   const comps = {};
   for (const v of varsList) {
     if ((v.composantes || []).length > 0) {
-      comps[v.key] = {};
       const exComp = (exemple.composantes && exemple.composantes[v.key]) || {};
-      for (const c of v.composantes) {
-        comps[v.key][c.key] = String(
-          exComp[c.key] !== undefined
-            ? exComp[c.key]
-            : Number(((c.min + c.max) / 2).toFixed(2))
-        );
-      }
+      comps[v.key] = construireNoeudValeurs(v, exComp);
     } else {
       vals[v.key] = String(
         exemple.valeurs && exemple.valeurs[v.key] !== undefined
@@ -55,6 +85,35 @@ function construireValeursInitiales(varsList, exemple = EXEMPLES[0]) {
   return { vals, comps };
 }
 
+function serialiserNoeud(noeud, estRacine = false) {
+  const base = {
+    key: noeud.key,
+    label: noeud.label,
+    unit: noeud.unit || "",
+    min: Number(noeud.min),
+    max: Number(noeud.max),
+    poids: Number(noeud.poids ?? 1.0),
+    ensembles: noeud.ensembles,
+    composantes: (noeud.composantes || []).map((c) => serialiserNoeud(c, false)),
+    sub_regles:
+      (noeud.composantes || []).length > 0
+        ? (noeud.sub_regles || []).map((r) => ({
+            id: r.id,
+            groupe: r.groupe || `SIF ${noeud.label}`,
+            si: r.si,
+            alors: r.alors,
+            poids: Number(r.poids ?? 1.0),
+          }))
+        : null,
+  };
+  if (estRacine) {
+    base.court = noeud.court || noeud.label;
+  } else {
+    base.inverser = Boolean(noeud.inverser);
+  }
+  return base;
+}
+
 export default function App() {
   const [onglet, setOnglet] = useState("evaluation");
   const [variables, setVariables] = useState(() =>
@@ -63,13 +122,12 @@ export default function App() {
   const [regles, setRegles] = useState(() =>
     chargerDepuisStorage(STORAGE_KEY_REGLES, REGLES_DEFAUT)
   );
-  const [selectedKey, setSelectedKey] = useState(() => variables[0]?.key || "goals_per_90");
+  const [selectedPath, setSelectedPath] = useState(() => [variables[0]?.key || "goals_per_90"]);
 
   const init = construireValeursInitiales(variables, EXEMPLES[0]);
   const [valeurs, setValeurs] = useState(init.vals);
   const [composantesValeurs, setComposantesValeurs] = useState(init.comps);
   const [joueurNom, setJoueurNom] = useState(EXEMPLES[0].joueurNom);
-  const [poste, setPoste] = useState(EXEMPLES[0].poste);
 
   const [resultat, setResultat] = useState(null);
   const [erreur, setErreur] = useState("");
@@ -91,6 +149,7 @@ export default function App() {
     }
   }, [regles]);
 
+  // Synchroniser les champs de saisie lorsqu'une entrée ou sous-composante est ajoutée
   useEffect(() => {
     setValeurs((prev) => {
       const next = { ...prev };
@@ -111,21 +170,13 @@ export default function App() {
       const next = { ...prev };
       let modifie = false;
       for (const v of variables) {
-        const comps = v.composantes || [];
-        if (comps.length > 0) {
-          const curr = { ...(next[v.key] || {}) };
+        if ((v.composantes || []).length > 0) {
           const exComp = (EXEMPLES[0].composantes && EXEMPLES[0].composantes[v.key]) || {};
-          for (const c of comps) {
-            if (curr[c.key] === undefined) {
-              curr[c.key] = String(
-                exComp[c.key] !== undefined
-                  ? exComp[c.key]
-                  : Number(((c.min + c.max) / 2).toFixed(2))
-              );
-              modifie = true;
-            }
+          const synced = synchroniserNoeudValeurs(v, next[v.key], exComp);
+          if (JSON.stringify(synced) !== JSON.stringify(next[v.key])) {
+            next[v.key] = synced;
+            modifie = true;
           }
-          next[v.key] = curr;
         }
       }
       return modifie ? next : prev;
@@ -149,7 +200,7 @@ export default function App() {
     }
     setVariables(nouvVars);
     setRegles(JSON.parse(JSON.stringify(REGLES_DEFAUT)));
-    setSelectedKey(nouvVars[0].key);
+    setSelectedPath([nouvVars[0].key]);
     setResultat(null);
     setErreur("");
   }
@@ -159,26 +210,7 @@ export default function App() {
     setErreur("");
     try {
       const payload = {
-        variables: variables.map((v) => ({
-          key: v.key,
-          label: v.label,
-          court: v.court || v.label,
-          unit: v.unit || "",
-          min: Number(v.min),
-          max: Number(v.max),
-          poids: Number(v.poids ?? 1.0),
-          ensembles: v.ensembles,
-          composantes: (v.composantes || []).map((c) => ({
-            key: c.key,
-            label: c.label,
-            unit: c.unit || "",
-            min: Number(c.min),
-            max: Number(c.max),
-            poids: Number(c.poids ?? 1.0),
-            inverser: Boolean(c.inverser),
-            ensembles: c.ensembles,
-          })),
-        })),
+        variables: variables.map((v) => serialiserNoeud(v, true)),
         valeurs: valsSaisies,
         composantes_valeurs: compsSaisies,
         regles: regles.map((r) => ({
@@ -189,7 +221,6 @@ export default function App() {
           poids: Number(r.poids ?? 1.0),
         })),
         joueur_nom: joueurNom,
-        poste,
       };
       const res = await evaluerScouting(payload);
       setResultat(res);
@@ -201,8 +232,8 @@ export default function App() {
     }
   }
 
-  function ouvrirEditeurCritere(key) {
-    setSelectedKey(key);
+  function ouvrirEditeurChemin(chemin) {
+    setSelectedPath(Array.isArray(chemin) ? chemin : [chemin]);
     setOnglet("criteres");
   }
 
@@ -210,7 +241,6 @@ export default function App() {
 
   return (
     <>
-      {/* Tracé tactique du terrain en arrière-plan (repère spatial du sujet) */}
       <div className="pitch-backdrop" aria-hidden="true">
         <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
           <g fill="none" stroke="rgba(239, 243, 239, 0.25)" strokeWidth="1.25">
@@ -239,7 +269,7 @@ export default function App() {
               </svg>
             </div>
             <div>
-              <h1 className="brand-title">ScoutLab — Repérage par logique floue</h1>
+              <h1 className="brand-title">ScoutLab — Évaluation de l'ailier droit (RW)</h1>
               <p className="brand-subtitle">
                 {variables.length} critères actifs
                 {nbComposees > 0 ? ` dont ${nbComposees} avec sous-système flou` : ""} — inférence de Mamdani par centroïde
@@ -255,7 +285,7 @@ export default function App() {
               className="tab-btn"
               onClick={() => setOnglet("evaluation")}
             >
-              Évaluation joueur
+              Évaluation ailier droit
             </button>
             <button
               type="button"
@@ -265,6 +295,15 @@ export default function App() {
               onClick={() => setOnglet("criteres")}
             >
               Critères et fonctions d'appartenance
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={onglet === "regles"}
+              className="tab-btn"
+              onClick={() => setOnglet("regles")}
+            >
+              Règles du SIF final ({regles.length})
             </button>
           </nav>
         </header>
@@ -277,14 +316,14 @@ export default function App() {
               className={`btn-secondary ${variables.length === 6 && nbComposees === 0 ? "is-active" : ""}`}
               onClick={() => appliquerProfilScouter("standard")}
             >
-              Ailier classique (6)
+              Ailier droit classique (6)
             </button>
             <button
               type="button"
               className={`btn-secondary ${variables.some((v) => v.key === "acceleration") && variables.length === 7 ? "is-active" : ""}`}
               onClick={() => appliquerProfilScouter("explosif")}
             >
-              Ailier explosif avec Accélération
+              Ailier droit explosif avec Accélération
             </button>
             <button
               type="button"
@@ -303,7 +342,7 @@ export default function App() {
         <main>
           {onglet === "evaluation" ? (
             <div className="desk-workspace">
-              <section aria-label="Saisie de la fiche joueur">
+              <section aria-label="Saisie des données de l'ailier droit">
                 <StatsForm
                   variables={variables}
                   valeurs={valeurs}
@@ -312,10 +351,8 @@ export default function App() {
                   setComposantesValeurs={setComposantesValeurs}
                   joueurNom={joueurNom}
                   setJoueurNom={setJoueurNom}
-                  poste={poste}
-                  setPoste={setPoste}
                   onSubmit={lancerEvaluation}
-                  onEditVariable={ouvrirEditeurCritere}
+                  onEditVariable={ouvrirEditeurChemin}
                   onOpenStudio={() => setOnglet("criteres")}
                   chargement={chargement}
                   valeursCalculees={resultat?.valeurs_utilisees}
@@ -325,20 +362,20 @@ export default function App() {
               <section className="report-stack" aria-label="Rapport de repérage" aria-live="polite">
                 {erreur && (
                   <div className="glass-sheet alert-box error" role="alert">
-                    <strong>Évaluation impossible :</strong> {erreur}. Vérifiez les bornes saisies puis relancez l'analyse.
+                    <strong>Évaluation impossible :</strong> {erreur}
                   </div>
                 )}
 
                 {!resultat && !erreur && (
                   <div className="glass-sheet">
                     <div className="sheet-head">
-                      <h2>Feuille de verdict</h2>
+                      <h2>Feuille de verdict (Ailier droit)</h2>
                       <button type="button" className="btn-secondary" onClick={() => setOnglet("criteres")}>
                         Régler les critères
                       </button>
                     </div>
                     <p className="sheet-lead">
-                      Renseignez les données du joueur à gauche (ou sélectionnez un profil type), puis cliquez sur « Évaluer le profil » pour calculer son score sur 100 et la partition complémentaire de chaque critère.
+                      Renseignez les données de l'ailier droit à gauche, puis cliquez sur « Évaluer le profil » pour calculer son score sur 100, les sorties des sous-systèmes et les règles activées.
                     </p>
                     <div className="empty-specimen" aria-hidden="true">
                       <div className="verdict-header" style={{ borderBottom: "none", marginBottom: 0, paddingBottom: 0 }}>
@@ -349,7 +386,7 @@ export default function App() {
                         <div className="verdict-meta">
                           <div className="verdict-title-row">
                             <span className="verdict-player">{joueurNom || "Joueur observé"}</span>
-                            <span className="verdict-poste">{poste}</span>
+                            <span className="verdict-poste">Ailier droit (RW)</span>
                           </div>
                           <div className="partition-track">
                             <div className="seg-low" style={{ width: "20%" }} />
@@ -371,7 +408,6 @@ export default function App() {
                     <ResultCard
                       resultat={resultat}
                       joueurNom={joueurNom}
-                      poste={poste}
                     />
                     <StatsChart
                       variables={variables}
@@ -394,15 +430,19 @@ export default function App() {
                 )}
               </section>
             </div>
-          ) : (
+          ) : onglet === "criteres" ? (
             <CriteriaStudio
               variables={variables}
               setVariables={setVariables}
+              selectedPath={selectedPath}
+              setSelectedPath={setSelectedPath}
+              onResetDefaults={() => appliquerProfilScouter("standard")}
+            />
+          ) : (
+            <FinalRulesView
+              variables={variables}
               regles={regles}
               setRegles={setRegles}
-              selectedKey={selectedKey}
-              setSelectedKey={setSelectedKey}
-              onResetDefaults={() => appliquerProfilScouter("standard")}
             />
           )}
         </main>

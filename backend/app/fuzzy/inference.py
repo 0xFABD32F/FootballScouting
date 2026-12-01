@@ -59,9 +59,13 @@ def activer_regles(degres, regles=REGLES, poids_variables=None):
 def agreger(activations, sortie=SORTIE, grille=GRILLE):
     """Implication (MIN) puis agrégation (MAX) de toutes les règles activées."""
     agregat = np.zeros_like(grille, dtype=float)
+    ensembles = sortie["ensembles"]
     for act in activations:
         if act["force"] > 0:
-            courbe = triangular(grille, *sortie["ensembles"][act["alors"]])
+            cible = act["alors"]
+            if cible not in ensembles and cible == "eleve" and "excellent" in ensembles:
+                cible = "excellent"
+            courbe = triangular(grille, *ensembles[cible])
             agregat = np.maximum(agregat, np.minimum(act["force"], courbe))
     return agregat
 
@@ -91,35 +95,57 @@ def evaluer(stats):
 def _sortie_sur_domaine(min_val: float, max_val: float):
     """Construit les 3 ensembles de sortie sur un domaine arbitraire [min_val, max_val]."""
     etendue = float(max_val - min_val)
+    epaulement_haut = (min_val + 0.60 * etendue, max_val, max_val)
     return {
         "min": float(min_val),
         "max": float(max_val),
         "ensembles": {
             "faible": (min_val, min_val, min_val + 0.40 * etendue),
             "moyen": (min_val + 0.20 * etendue, min_val + 0.50 * etendue, min_val + 0.80 * etendue),
-            "excellent": (min_val + 0.60 * etendue, max_val, max_val),
+            "excellent": epaulement_haut,
+            "eleve": epaulement_haut,
         },
     }
 
 
-def evaluer_sous_systeme(entree_cfg: dict, comp_valeurs: dict[str, float]):
-    """Évalue une entrée composée via son propre système d'inférence floue (Mamdani)."""
+def evaluer_sous_systeme(entree_cfg: dict, comp_valeurs: dict):
+    """Évalue récursivement une entrée ou composante via son propre SIF Mamdani."""
     composantes = entree_cfg.get("composantes", [])
     if not composantes:
         raise ValueError(f"L'entrée '{entree_cfg['key']}' n'a aucune composante.")
 
+    valeurs_effectives = {}
+    sous_systemes_enfants = []
+
+    for c in composantes:
+        ckey = c["key"]
+        if ckey not in comp_valeurs:
+            raise ValueError(
+                f"Valeur manquante pour la composante '{c['label']}' de '{entree_cfg['label']}'."
+            )
+        if c.get("composantes"):
+            sub_res = evaluer_sous_systeme(c, comp_valeurs[ckey])
+            valeurs_effectives[ckey] = sub_res["valeur_calculee"]
+            sous_systemes_enfants.append(sub_res)
+        else:
+            valeurs_effectives[ckey] = float(comp_valeurs[ckey])
+
     comp_dict = {c["key"]: c for c in composantes}
-    degres_comp = fuzzifier_joueur(comp_valeurs, comp_dict)
+    degres_comp = fuzzifier_joueur(valeurs_effectives, comp_dict)
     poids_comp = {c["key"]: float(c.get("poids", 1.0)) for c in composantes}
 
     sub_regles = entree_cfg.get("sub_regles")
-    if not sub_regles:
+    if sub_regles is None:
         sub_regles = generer_regles_composantes(composantes, groupe=f"SIF {entree_cfg['label']}")
+    elif len(sub_regles) == 0:
+        raise AucuneRegleActivee(
+            f"Aucune règle définie pour le sous-système '{entree_cfg['label']}'."
+        )
 
     activations = activer_regles(degres_comp, sub_regles, poids_variables=poids_comp)
     if not any(a["force"] > 0 for a in activations):
         raise AucuneRegleActivee(
-            f"Aucune règle activée dans le sous-système '{entree_cfg['label']}'."
+            f"Aucune règle activée dans le sous-système '{entree_cfg['label']}' (forces à 0)."
         )
 
     sortie_sub = _sortie_sur_domaine(entree_cfg["min"], entree_cfg["max"])
@@ -139,11 +165,12 @@ def evaluer_sous_systeme(entree_cfg: dict, comp_valeurs: dict[str, float]):
         "min": float(entree_cfg["min"]),
         "max": float(entree_cfg["max"]),
         "valeur_calculee": round(float(valeur_calculee), 3),
-        "valeurs_composantes": {c["key"]: float(comp_valeurs[c["key"]]) for c in composantes},
+        "valeurs_composantes": valeurs_effectives,
         "labels_composantes": {c["key"]: c["label"] for c in composantes},
         "degres_composantes": degres_comp,
         "regles_activees": [a for a in activations if a["force"] > 0],
         "courbe_agregee": courbe,
+        "sous_systemes": sous_systemes_enfants,
     }
 
 

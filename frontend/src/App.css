@@ -761,4 +761,66 @@
     border-top: 1px dashed var(--chalk-line);
     margin-top: var(--space-4);
   }
+
+  /* Matrice et sélecteur segmenté de combinaisons 3^N */
+  .tier-seg-group {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--chalk-line-strong);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background: rgba(8, 20, 15, 0.72);
+    width: 100%;
+    min-width: 120px;
+  }
+
+  .tier-seg-btn {
+    border: none;
+    border-inline-end: 1px solid var(--chalk-line);
+    background: transparent;
+    color: var(--chalk-muted);
+    padding: 6px 4px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+
+  .tier-seg-btn:last-child {
+    border-inline-end: none;
+  }
+
+  .tier-seg-btn:hover {
+    color: var(--chalk-ink);
+    background: rgba(239, 243, 239, 0.08);
+  }
+
+  .tier-seg-btn.is-faible {
+    background: rgba(217, 107, 117, 0.25);
+    color: #f6c4c8;
+    font-weight: 700;
+  }
+
+  .tier-seg-btn.is-moyen {
+    background: rgba(226, 168, 59, 0.25);
+    color: #f3dca8;
+    font-weight: 700;
+  }
+
+  .tier-seg-btn.is-eleve {
+    background: rgba(76, 195, 138, 0.25);
+    color: #b4ebd0;
+    font-weight: 700;
+  }
+
+  .combo-matrix th,
+  .combo-matrix td {
+    border: 1px solid var(--chalk-line);
+    padding: 8px 10px;
+    vertical-align: middle;
+  }
+
+  .combo-matrix th {
+    background: rgba(8, 20, 15, 0.55);
+  }
 }

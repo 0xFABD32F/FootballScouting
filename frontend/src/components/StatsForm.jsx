@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { EXEMPLES } from "../constants";
-import { evaluerEnsemblesComplementaires } from "../fuzzyMath";
+import {
+  evaluerEnsemblesComplementaires,
+  verifierCompletudeCombinaisons,
+} from "../fuzzyMath";
 
 function BarreComplementaire({ valeur, ensembles }) {
   const degres = useMemo(() => {
@@ -31,6 +34,193 @@ function BarreComplementaire({ valeur, ensembles }) {
   );
 }
 
+function lireChemin(objet, chemin) {
+  let courant = objet;
+  for (const cle of chemin) {
+    if (!courant || typeof courant !== "object") return undefined;
+    courant = courant[cle];
+  }
+  return courant;
+}
+
+function ecrireChemin(objet, chemin, valeur) {
+  if (chemin.length === 0) return valeur;
+  const [tete, ...reste] = chemin;
+  const base = objet && typeof objet === "object" ? objet : {};
+  return {
+    ...base,
+    [tete]: reste.length === 0 ? valeur : ecrireChemin(base[tete], reste, valeur),
+  };
+}
+
+function initialiserNoeudExemple(noeud, exSection) {
+  const comps = noeud.composantes || [];
+  if (comps.length === 0) {
+    if (exSection !== undefined && typeof exSection !== "object") {
+      return String(exSection);
+    }
+    return String(Number(((noeud.min + noeud.max) / 2).toFixed(2)));
+  }
+  const res = {};
+  for (const c of comps) {
+    const subEx = exSection && typeof exSection === "object" ? exSection[c.key] : undefined;
+    res[c.key] = initialiserNoeudExemple(c, subEx);
+  }
+  return res;
+}
+
+function validerNoeudSaisie(noeud, valeurBrute, chemin, erreurs) {
+  const comps = noeud.composantes || [];
+  const cheminId = chemin.join(".");
+  if (comps.length > 0) {
+    const complet = verifierCompletudeCombinaisons(comps, noeud.sub_regles || []);
+    if (!complet.estComplet) {
+      if (complet.applicable) {
+        const manquantes = complet.totalAttendu - complet.definies;
+        erreurs[cheminId] = `Il manque ${manquantes} combinaison(s) sur ${complet.totalAttendu} pour « ${noeud.label} ». Définissez toutes les combinaisons dans l'onglet Critères.`;
+      } else {
+        erreurs[cheminId] = `Définissez au moins une règle pour « ${noeud.label} » dans l'onglet Critères.`;
+      }
+    }
+    const res = {};
+    for (const c of comps) {
+      const valEnfant = valeurBrute && typeof valeurBrute === "object" ? valeurBrute[c.key] : undefined;
+      res[c.key] = validerNoeudSaisie(c, valEnfant, [...chemin, c.key], erreurs);
+    }
+    return res;
+  }
+
+  const raw = String(valeurBrute ?? "").trim().replace(",", ".");
+  const n = Number(raw);
+  if (raw === "" || Number.isNaN(n)) {
+    erreurs[cheminId] = "Saisissez un nombre valide";
+    return 0;
+  }
+  if (n < noeud.min || n > noeud.max) {
+    erreurs[cheminId] = `Valeur attendue entre ${noeud.min} et ${noeud.max}`;
+    return 0;
+  }
+  return n;
+}
+
+function ComposantesInputs({
+  noeud,
+  chemin,
+  composantesValeurs,
+  changerComposante,
+  erreurs,
+  onEditPath,
+}) {
+  const comps = noeud.composantes || [];
+  const errParent = erreurs[chemin.join(".")];
+
+  return (
+    <div className="sub-components-block">
+      {errParent && (
+        <div className="alert-box error" role="alert" style={{ marginTop: 0 }}>
+          <div>{errParent}</div>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ marginTop: 6 }}
+            onClick={() => onEditPath(chemin)}
+          >
+            Compléter les combinaisons de « {noeud.label} »
+          </button>
+        </div>
+      )}
+      {comps.map((c) => {
+        const compChemin = [...chemin, c.key];
+        const compId = compChemin.join(".");
+        const sousComps = c.composantes || [];
+        const estSousCompose = sousComps.length > 0;
+        const valCourante =
+          lireChemin(composantesValeurs, compChemin) ??
+          String(Number(((c.min + c.max) / 2).toFixed(2)));
+        const compStep = Math.max(0.01, Number(((c.max - c.min) / 100).toFixed(3)));
+        const compInputId = `stat-${compChemin.join("-")}`;
+        const compErrId = `err-${compChemin.join("-")}`;
+
+        return (
+          <div key={compId}>
+            <div className="criterion-top" style={{ marginBottom: 4 }}>
+              <div>
+                <label className="criterion-name" htmlFor={estSousCompose ? undefined : compInputId} style={{ fontSize: "0.85rem" }}>
+                  {c.label}
+                </label>
+                <span className="criterion-range">
+                  [{c.min} à {c.max}{c.unit ? ` ${c.unit}` : ""}]
+                  {c.inverser ? " — bas optimal" : ""}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {estSousCompose && (
+                  <span className="sub-fis-tag">Sous-SIF ({sousComps.length})</span>
+                )}
+                <button
+                  type="button"
+                  className="btn-text"
+                  onClick={() => onEditPath(compChemin)}
+                  title={`Régler ${c.label} et ses règles`}
+                >
+                  Régler
+                </button>
+              </div>
+            </div>
+
+            {!estSousCompose ? (
+              <>
+                <div className="criterion-controls">
+                  <input
+                    type="range"
+                    aria-label={`Curseur ${c.label}`}
+                    min={c.min}
+                    max={c.max}
+                    step={compStep}
+                    value={Math.min(
+                      c.max,
+                      Math.max(c.min, Number(String(valCourante).replace(",", ".")) || c.min)
+                    )}
+                    onChange={(e) => changerComposante(compChemin, e.target.value)}
+                  />
+                  <input
+                    id={compInputId}
+                    type="text"
+                    inputMode="decimal"
+                    value={valCourante}
+                    onChange={(e) => changerComposante(compChemin, e.target.value)}
+                    className={erreurs[compId] ? "invalide" : ""}
+                    aria-invalid={Boolean(erreurs[compId])}
+                    aria-describedby={erreurs[compId] ? compErrId : undefined}
+                  />
+                </div>
+                {erreurs[compId] && (
+                  <span id={compErrId} className="field-error" role="alert">
+                    {erreurs[compId]}
+                  </span>
+                )}
+                <BarreComplementaire
+                  valeur={String(valCourante).replace(",", ".")}
+                  ensembles={c.ensembles}
+                />
+              </>
+            ) : (
+              <ComposantesInputs
+                noeud={c}
+                chemin={compChemin}
+                composantesValeurs={composantesValeurs}
+                changerComposante={changerComposante}
+                erreurs={erreurs}
+                onEditPath={onEditPath}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function StatsForm({
   variables,
   valeurs,
@@ -39,8 +229,6 @@ export default function StatsForm({
   setComposantesValeurs,
   joueurNom,
   setJoueurNom,
-  poste,
-  setPoste,
   onSubmit,
   onEditVariable,
   onOpenStudio,
@@ -51,26 +239,14 @@ export default function StatsForm({
 
   function appliquerExemple(ex) {
     setJoueurNom(ex.joueurNom || ex.nom);
-    setPoste(ex.poste || "Ailier Droit (RW)");
 
     const nouvVals = { ...valeurs };
     const nouvComps = { ...composantesValeurs };
 
     for (const v of variables) {
       if ((v.composantes || []).length > 0) {
-        const prevComp = nouvComps[v.key] || {};
         const exComp = (ex.composantes && ex.composantes[v.key]) || {};
-        const nextComp = {};
-        for (const c of v.composantes) {
-          if (exComp[c.key] !== undefined) {
-            nextComp[c.key] = String(exComp[c.key]);
-          } else if (prevComp[c.key] !== undefined) {
-            nextComp[c.key] = prevComp[c.key];
-          } else {
-            nextComp[c.key] = String(Number(((c.min + c.max) / 2).toFixed(2)));
-          }
-        }
-        nouvComps[v.key] = nextComp;
+        nouvComps[v.key] = initialiserNoeudExemple(v, exComp);
       } else {
         if (ex.valeurs && ex.valeurs[v.key] !== undefined) {
           nouvVals[v.key] = String(ex.valeurs[v.key]);
@@ -89,14 +265,8 @@ export default function StatsForm({
     setValeurs((prev) => ({ ...prev, [key]: texte }));
   }
 
-  function changerComposante(parentKey, compKey, texte) {
-    setComposantesValeurs((prev) => ({
-      ...prev,
-      [parentKey]: {
-        ...(prev[parentKey] || {}),
-        [compKey]: texte,
-      },
-    }));
+  function changerComposante(chemin, texte) {
+    setComposantesValeurs((prev) => ecrireChemin(prev, chemin, texte));
   }
 
   function soumettre(e) {
@@ -108,21 +278,12 @@ export default function StatsForm({
     for (const v of variables) {
       const comps = v.composantes || [];
       if (comps.length > 0) {
-        compsFinales[v.key] = {};
-        for (const c of comps) {
-          const raw = String((composantesValeurs[v.key] && composantesValeurs[v.key][c.key]) ?? "")
-            .trim()
-            .replace(",", ".");
-          const n = Number(raw);
-          const errKey = `${v.key}.${c.key}`;
-          if (raw === "" || Number.isNaN(n)) {
-            nouvellesErreurs[errKey] = "Saisissez un nombre valide";
-          } else if (n < c.min || n > c.max) {
-            nouvellesErreurs[errKey] = `Valeur attendue entre ${c.min} et ${c.max}`;
-          } else {
-            compsFinales[v.key][c.key] = n;
-          }
-        }
+        compsFinales[v.key] = validerNoeudSaisie(
+          v,
+          composantesValeurs[v.key],
+          [v.key],
+          nouvellesErreurs
+        );
       } else {
         const raw = String(valeurs[v.key] ?? "").trim().replace(",", ".");
         const n = Number(raw);
@@ -145,36 +306,28 @@ export default function StatsForm({
   return (
     <form onSubmit={soumettre} className="glass-sheet" noValidate>
       <div className="sheet-head">
-        <h2>Fiche du joueur</h2>
+        <div>
+          <h2>Fiche de l'ailier droit</h2>
+          <span style={{ fontSize: "0.78rem", color: "var(--chalk-muted)" }}>
+            Poste évalué : Ailier droit (RW)
+          </span>
+        </div>
         <button type="button" className="btn-text" onClick={onOpenStudio}>
           Gérer les critères
         </button>
       </div>
 
-      <div className="meta-row">
-        <div>
-          <label className="field-label" htmlFor="joueur-nom">
-            Joueur observé
-          </label>
-          <input
-            id="joueur-nom"
-            type="text"
-            value={joueurNom}
-            onChange={(e) => setJoueurNom(e.target.value)}
-            placeholder="Nom du joueur"
-          />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="joueur-poste">
-            Poste
-          </label>
-          <select id="joueur-poste" value={poste} onChange={(e) => setPoste(e.target.value)}>
-            <option value="Ailier Droit (RW)">Ailier Droit (RW)</option>
-            <option value="Ailier Gauche (LW)">Ailier Gauche (LW)</option>
-            <option value="Milieu Offensif (MOC)">Milieu Offensif (MOC)</option>
-            <option value="Attaquant (BU)">Attaquant (BU)</option>
-          </select>
-        </div>
+      <div style={{ marginBottom: 14 }}>
+        <label className="field-label" htmlFor="joueur-nom">
+          Joueur observé (Ailier droit)
+        </label>
+        <input
+          id="joueur-nom"
+          type="text"
+          value={joueurNom}
+          onChange={(e) => setJoueurNom(e.target.value)}
+          placeholder="Nom du joueur"
+        />
       </div>
 
       <div className="preset-row" aria-label="Exemples de profils">
@@ -218,8 +371,8 @@ export default function StatsForm({
                   <button
                     type="button"
                     className="btn-text"
-                    onClick={() => onEditVariable(v.key)}
-                    title={`Régler la fonction d'appartenance de ${v.label}`}
+                    onClick={() => onEditVariable([v.key])}
+                    title={`Régler ${v.label}`}
                   >
                     Régler
                   </button>
@@ -273,66 +426,14 @@ export default function StatsForm({
                     </div>
                   )}
 
-                  <div className="sub-components-block">
-                    {comps.map((c) => {
-                      const compVal =
-                        (composantesValeurs[v.key] && composantesValeurs[v.key][c.key]) ??
-                        String(Number(((c.min + c.max) / 2).toFixed(2)));
-                      const compStep = Math.max(0.01, Number(((c.max - c.min) / 100).toFixed(3)));
-                      const errKey = `${v.key}.${c.key}`;
-                      const compInputId = `stat-${v.key}-${c.key}`;
-                      const compErrId = `err-${v.key}-${c.key}`;
-
-                      return (
-                        <div key={c.key}>
-                          <div className="criterion-top" style={{ marginBottom: 4 }}>
-                            <div>
-                              <label className="criterion-name" htmlFor={compInputId} style={{ fontSize: "0.85rem" }}>
-                                {c.label}
-                              </label>
-                              <span className="criterion-range">
-                                [{c.min} à {c.max}{c.unit ? ` ${c.unit}` : ""}]
-                                {c.inverser ? " — bas optimal" : ""}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="criterion-controls">
-                            <input
-                              type="range"
-                              aria-label={`Curseur ${c.label}`}
-                              min={c.min}
-                              max={c.max}
-                              step={compStep}
-                              value={Math.min(
-                                c.max,
-                                Math.max(c.min, Number(String(compVal).replace(",", ".")) || c.min)
-                              )}
-                              onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
-                            />
-                            <input
-                              id={compInputId}
-                              type="text"
-                              inputMode="decimal"
-                              value={compVal}
-                              onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
-                              className={erreurs[errKey] ? "invalide" : ""}
-                              aria-invalid={Boolean(erreurs[errKey])}
-                              aria-describedby={erreurs[errKey] ? compErrId : undefined}
-                            />
-                          </div>
-                          {erreurs[errKey] && (
-                            <span id={compErrId} className="field-error" role="alert">
-                              {erreurs[errKey]}
-                            </span>
-                          )}
-                          <BarreComplementaire
-                            valeur={String(compVal).replace(",", ".")}
-                            ensembles={c.ensembles}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ComposantesInputs
+                    noeud={v}
+                    chemin={[v.key]}
+                    composantesValeurs={composantesValeurs}
+                    changerComposante={changerComposante}
+                    erreurs={erreurs}
+                    onEditPath={onEditVariable}
+                  />
                 </>
               )}
             </div>

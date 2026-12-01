@@ -1,4 +1,5 @@
 """Modèles Pydantic : ce que l'API accepte et ce qu'elle renvoie."""
+from typing import Any
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -30,12 +31,12 @@ class RegleConfig(BaseModel):
     id: str
     groupe: str = "Personnalisée"
     si: dict[str, str]
-    alors: str = Field(pattern="^(faible|moyen|excellent)$")
+    alors: str = Field(pattern="^(faible|moyen|eleve|excellent)$")
     poids: float = Field(default=1.0, gt=0.0, le=1.0)
 
 
 class ComposanteConfig(BaseModel):
-    """Sous-critère alimentant le système d'inférence floue d'une entrée composée."""
+    """Sous-critère (potentiellement lui-même composé) alimentant un sous-SIF."""
     key: str = Field(min_length=1)
     label: str = Field(min_length=1)
     unit: str = ""
@@ -44,6 +45,8 @@ class ComposanteConfig(BaseModel):
     poids: float = Field(default=1.0, gt=0.0, le=1.0)
     inverser: bool = False
     ensembles: EnsemblesConfig
+    composantes: list["ComposanteConfig"] = Field(default_factory=list)
+    sub_regles: list[RegleConfig] | None = None
 
     @model_validator(mode="after")
     def verifier_domaine(self):
@@ -61,8 +64,11 @@ class ComposanteConfig(BaseModel):
         return self
 
 
+ComposanteConfig.model_rebuild()
+
+
 class EntreeConfig(BaseModel):
-    """Définition d'une entrée (simple ou composée) personnalisable par le scouter."""
+    """Définition d'une entrée (simple ou récursivement composée) de l'ailier droit."""
     key: str = Field(min_length=1)
     label: str = Field(min_length=1)
     court: str = ""
@@ -90,28 +96,46 @@ class EntreeConfig(BaseModel):
         return self
 
 
+def _verifier_valeurs_noeud(noeud: EntreeConfig | ComposanteConfig, brute: Any, chemin: str):
+    if noeud.composantes:
+        if noeud.sub_regles is not None and len(noeud.sub_regles) == 0:
+            raise ValueError(
+                f"Ajoutez au moins une règle impliquant les composantes de '{noeud.label}'."
+            )
+        if not isinstance(brute, dict):
+            raise ValueError(f"Valeurs des composantes attendues pour '{chemin}'.")
+        for enfant in noeud.composantes:
+            if enfant.key not in brute:
+                raise ValueError(
+                    f"Valeur manquante pour la composante '{enfant.label}' de '{noeud.label}'."
+                )
+            _verifier_valeurs_noeud(enfant, brute[enfant.key], f"{chemin} > {enfant.label}")
+    else:
+        if isinstance(brute, dict) or brute is None:
+            raise ValueError(f"Valeur numérique requise pour '{chemin}'.")
+        val = float(brute)
+        if val < noeud.min or val > noeud.max:
+            raise ValueError(
+                f"La valeur de '{chemin}' ({val}) doit être comprise entre {noeud.min} et {noeud.max}."
+            )
+
+
 class ScoutingEvaluationRequest(BaseModel):
-    """Requête complète pour évaluer un joueur avec des critères personnalisés."""
+    """Requête complète pour évaluer un ailier droit avec critères et sous-SIF configurables."""
     variables: list[EntreeConfig] = Field(min_length=1)
     valeurs: dict[str, float] = Field(default_factory=dict)
-    composantes_valeurs: dict[str, dict[str, float]] = Field(default_factory=dict)
+    composantes_valeurs: dict[str, dict[str, Any]] = Field(default_factory=dict)
     regles: list[RegleConfig] | None = None
     joueur_nom: str | None = None
-    poste: str | None = None
 
     @model_validator(mode="after")
     def verifier_valeurs(self):
         for v in self.variables:
             if v.composantes:
-                comp_vals = self.composantes_valeurs.get(v.key, {})
-                for c in v.composantes:
-                    if c.key not in comp_vals:
-                        raise ValueError(f"Valeur manquante pour la composante '{c.label}' de '{v.label}'.")
-                    val = comp_vals[c.key]
-                    if val < c.min or val > c.max:
-                        raise ValueError(
-                            f"La valeur de '{c.label}' ({val}) doit être comprise entre {c.min} et {c.max}."
-                        )
+                comp_vals = self.composantes_valeurs.get(v.key)
+                if comp_vals is None:
+                    raise ValueError(f"Valeurs des composantes manquantes pour '{v.label}'.")
+                _verifier_valeurs_noeud(v, comp_vals, v.label)
             else:
                 if v.key not in self.valeurs:
                     raise ValueError(f"Valeur manquante pour '{v.label}'.")
@@ -149,6 +173,10 @@ class SousSystemeResultat(BaseModel):
     degres_composantes: dict[str, dict[str, float]]
     regles_activees: list[RegleActivee]
     courbe_agregee: list[PointCourbe]
+    sous_systemes: list["SousSystemeResultat"] = Field(default_factory=list)
+
+
+SousSystemeResultat.model_rebuild()
 
 
 class ResultatEvaluation(BaseModel):
@@ -167,3 +195,4 @@ class ResultatScouting(ResultatEvaluation):
     """Sortie complète de POST /evaluate/scouting."""
     valeurs_utilisees: dict[str, float]
     sous_systemes: list[SousSystemeResultat] = Field(default_factory=list)
+

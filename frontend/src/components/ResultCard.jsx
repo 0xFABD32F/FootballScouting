@@ -1,4 +1,4 @@
-export default function ResultCard({ resultat, joueurNom, poste }) {
+export default function ResultCard({ resultat, joueurNom }) {
   const { score, categorie, degres_categorie, points_forts, points_faibles } = resultat;
   const catClass = categorie.toLowerCase();
   const f = degres_categorie?.faible ?? 0;
@@ -16,7 +16,7 @@ export default function ResultCard({ resultat, joueurNom, poste }) {
         <div className="verdict-meta">
           <div className="verdict-title-row">
             <h2 className="verdict-player">{joueurNom || "Joueur observé"}</h2>
-            <span className="verdict-poste">{poste || "Ailier Droit (RW)"}</span>
+            <span className="verdict-poste">Ailier droit (RW)</span>
             <span className={`status-tag ${catClass}`}>{categorie}</span>
           </div>
 

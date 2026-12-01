@@ -68,6 +68,91 @@ def test_scouting_entree_composee_acceleration():
     assert sum(deg_cat.values()) == pytest.approx(1.0, abs=1e-4)
 
 
+def test_composantes_recursives_multi_niveaux():
+    vars_list = [{"key": k, **v} for k, v in ENTREES.items()] + [
+        {
+            "key": "acceleration",
+            "label": "Accélération",
+            "min": 0,
+            "max": 100,
+            "poids": 0.9,
+            "ensembles": {"faible": (0, 0, 45), "moyen": (25, 50, 75), "eleve": (55, 100, 100)},
+            "composantes": [
+                {
+                    "key": "explosivite",
+                    "label": "Explosivité au départ",
+                    "min": 0,
+                    "max": 100,
+                    "poids": 1.0,
+                    "ensembles": {"faible": (0, 0, 45), "moyen": (25, 50, 75), "eleve": (55, 100, 100)},
+                    "composantes": [
+                        {
+                            "key": "temps_reaction",
+                            "label": "Temps de réaction",
+                            "min": 0.1,
+                            "max": 0.5,
+                            "poids": 1.0,
+                            "inverser": True,
+                            "ensembles": {"eleve": (0.1, 0.1, 0.24), "moyen": (0.18, 0.28, 0.38), "faible": (0.32, 0.5, 0.5)},
+                            "composantes": [],
+                        },
+                        {
+                            "key": "demarrage_5m",
+                            "label": "Vitesse sur 5m",
+                            "min": 10,
+                            "max": 30,
+                            "poids": 1.0,
+                            "ensembles": {"faible": (10, 10, 18), "moyen": (15, 20, 25), "eleve": (22, 30, 30)},
+                            "composantes": [],
+                        },
+                    ],
+                    "sub_regles": [
+                        {"id": "E1", "groupe": "SIF Explosivité", "si": {"temps_reaction": "eleve", "demarrage_5m": "eleve"}, "alors": "eleve", "poids": 1.0},
+                        {"id": "E2", "groupe": "SIF Explosivité", "si": {"temps_reaction": "moyen"}, "alors": "moyen", "poids": 1.0},
+                        {"id": "E3", "groupe": "SIF Explosivité", "si": {"temps_reaction": "faible"}, "alors": "faible", "poids": 1.0},
+                    ],
+                },
+                {
+                    "key": "vitesse_max",
+                    "label": "Vitesse maximale",
+                    "min": 22,
+                    "max": 38,
+                    "poids": 1.0,
+                    "ensembles": {"faible": (22, 22, 29), "moyen": (27, 31, 35), "eleve": (33, 38, 38)},
+                    "composantes": [],
+                },
+            ],
+            "sub_regles": [
+                {"id": "A1", "groupe": "SIF Accélération", "si": {"explosivite": "eleve", "vitesse_max": "eleve"}, "alors": "eleve", "poids": 1.0},
+                {"id": "A2", "groupe": "SIF Accélération", "si": {"explosivite": "moyen"}, "alors": "moyen", "poids": 1.0},
+                {"id": "A3", "groupe": "SIF Accélération", "si": {"vitesse_max": "faible"}, "alors": "faible", "poids": 1.0},
+            ],
+        }
+    ]
+    valeurs = {
+        "goals_per_90": 0.5,
+        "assists_per_90": 0.3,
+        "dribbling_success": 72,
+        "key_passes_per_90": 2.5,
+        "crossing_accuracy": 60,
+        "progressive_carries_per_90": 6,
+    }
+    comp_valeurs = {
+        "acceleration": {
+            "explosivite": {"temps_reaction": 0.14, "demarrage_5m": 28.0},
+            "vitesse_max": 36.0,
+        }
+    }
+    res = evaluer_scouting(vars_list, valeurs, comp_valeurs)
+    sub_acc = res["sous_systemes"][0]
+    assert sub_acc["key"] == "acceleration"
+    assert sub_acc["valeur_calculee"] > 75
+    assert len(sub_acc["sous_systemes"]) == 1
+    sub_exp = sub_acc["sous_systemes"][0]
+    assert sub_exp["key"] == "explosivite"
+    assert sub_exp["valeur_calculee"] > 75
+
+
 def test_evaluer_classique_complementaire():
     res = evaluer({
         "goals_per_90": 0.5,

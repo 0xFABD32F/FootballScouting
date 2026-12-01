@@ -1,4 +1,5 @@
-// Critères de scouting football par défaut, modèles composés et règles de base.
+// Critères de scouting pour la position d'ailier droit (RW), modèles composés et règles de base.
+import { genererReglesComposantes } from "./fuzzyMath.js";
 
 export const VARIABLES_DEFAUT = [
   {
@@ -15,6 +16,7 @@ export const VARIABLES_DEFAUT = [
       eleve: [0.4, 1, 1],
     },
     composantes: [],
+    sub_regles: [],
   },
   {
     key: "assists_per_90",
@@ -30,6 +32,7 @@ export const VARIABLES_DEFAUT = [
       eleve: [0.25, 1, 1],
     },
     composantes: [],
+    sub_regles: [],
   },
   {
     key: "dribbling_success",
@@ -45,6 +48,7 @@ export const VARIABLES_DEFAUT = [
       eleve: [60, 100, 100],
     },
     composantes: [],
+    sub_regles: [],
   },
   {
     key: "key_passes_per_90",
@@ -60,6 +64,7 @@ export const VARIABLES_DEFAUT = [
       eleve: [2, 5, 5],
     },
     composantes: [],
+    sub_regles: [],
   },
   {
     key: "crossing_accuracy",
@@ -75,6 +80,7 @@ export const VARIABLES_DEFAUT = [
       eleve: [55, 100, 100],
     },
     composantes: [],
+    sub_regles: [],
   },
   {
     key: "progressive_carries_per_90",
@@ -90,10 +96,97 @@ export const VARIABLES_DEFAUT = [
       eleve: [5, 10, 10],
     },
     composantes: [],
+    sub_regles: [],
   },
 ];
 
-// Modèles prêts à ajouter (incluant des entrées composées avec sous-SIF)
+const ACCEL_COMPS = [
+  {
+    key: "vitesse_max",
+    label: "Vitesse maximale",
+    unit: "km/h",
+    min: 22,
+    max: 38,
+    poids: 1.0,
+    inverser: false,
+    ensembles: {
+      faible: [22, 22, 29],
+      moyen: [27, 31, 35],
+      eleve: [33, 38, 38],
+    },
+    composantes: [],
+    sub_regles: [],
+  },
+  {
+    key: "temps_reaction",
+    label: "Temps de réaction",
+    unit: "s",
+    min: 0.1,
+    max: 0.5,
+    poids: 1.0,
+    inverser: true,
+    ensembles: {
+      eleve: [0.1, 0.1, 0.24],
+      moyen: [0.18, 0.28, 0.38],
+      faible: [0.32, 0.5, 0.5],
+    },
+    composantes: [],
+    sub_regles: [],
+  },
+  {
+    key: "distance_deplacement",
+    label: "Distance de déplacement",
+    unit: "m",
+    min: 5,
+    max: 35,
+    poids: 1.0,
+    inverser: false,
+    ensembles: {
+      faible: [5, 5, 15],
+      moyen: [12, 20, 28],
+      eleve: [24, 35, 35],
+    },
+    composantes: [],
+    sub_regles: [],
+  },
+];
+
+const ENDURANCE_COMPS = [
+  {
+    key: "distance_totale",
+    label: "Distance parcourue / 90",
+    unit: "km",
+    min: 7,
+    max: 13,
+    poids: 1.0,
+    inverser: false,
+    ensembles: {
+      faible: [7, 7, 9.5],
+      moyen: [8.8, 10.3, 11.8],
+      eleve: [11.0, 13, 13],
+    },
+    composantes: [],
+    sub_regles: [],
+  },
+  {
+    key: "sprints_haute_intensite",
+    label: "Sprints haute intensité / 90",
+    unit: "sprints",
+    min: 5,
+    max: 45,
+    poids: 1.0,
+    inverser: false,
+    ensembles: {
+      faible: [5, 5, 18],
+      moyen: [14, 24, 34],
+      eleve: [28, 45, 45],
+    },
+    composantes: [],
+    sub_regles: [],
+  },
+];
+
+// Modèles prêts à ajouter (incluant des entrées composées avec leurs règles de sous-SIF)
 export const MODELES_SCOUTING = [
   {
     key: "acceleration",
@@ -108,50 +201,8 @@ export const MODELES_SCOUTING = [
       moyen: [25, 50, 75],
       eleve: [55, 100, 100],
     },
-    composantes: [
-      {
-        key: "vitesse_max",
-        label: "Vitesse maximale",
-        unit: "km/h",
-        min: 22,
-        max: 38,
-        poids: 1.0,
-        inverser: false,
-        ensembles: {
-          faible: [22, 22, 29],
-          moyen: [27, 31, 35],
-          eleve: [33, 38, 38],
-        },
-      },
-      {
-        key: "temps_reaction",
-        label: "Temps de réaction",
-        unit: "s",
-        min: 0.1,
-        max: 0.5,
-        poids: 1.0,
-        inverser: true,
-        ensembles: {
-          eleve: [0.1, 0.1, 0.24],
-          moyen: [0.18, 0.28, 0.38],
-          faible: [0.32, 0.5, 0.5],
-        },
-      },
-      {
-        key: "distance_deplacement",
-        label: "Distance de déplacement",
-        unit: "m",
-        min: 5,
-        max: 35,
-        poids: 1.0,
-        inverser: false,
-        ensembles: {
-          faible: [5, 5, 15],
-          moyen: [12, 20, 28],
-          eleve: [24, 35, 35],
-        },
-      },
-    ],
+    composantes: ACCEL_COMPS,
+    sub_regles: genererReglesComposantes(ACCEL_COMPS, "SIF Accélération"),
   },
   {
     key: "endurance_match",
@@ -166,36 +217,8 @@ export const MODELES_SCOUTING = [
       moyen: [25, 55, 80],
       eleve: [60, 100, 100],
     },
-    composantes: [
-      {
-        key: "distance_totale",
-        label: "Distance parcourue / 90",
-        unit: "km",
-        min: 7,
-        max: 13,
-        poids: 1.0,
-        inverser: false,
-        ensembles: {
-          faible: [7, 7, 9.5],
-          moyen: [8.8, 10.3, 11.8],
-          eleve: [11.0, 13, 13],
-        },
-      },
-      {
-        key: "sprints_haute_intensite",
-        label: "Sprints haute intensité / 90",
-        unit: "sprints",
-        min: 5,
-        max: 45,
-        poids: 1.0,
-        inverser: false,
-        ensembles: {
-          faible: [5, 5, 18],
-          moyen: [14, 24, 34],
-          eleve: [28, 45, 45],
-        },
-      },
-    ],
+    composantes: ENDURANCE_COMPS,
+    sub_regles: genererReglesComposantes(ENDURANCE_COMPS, "SIF Endurance"),
   },
   {
     key: "pressing_defensif",
@@ -211,6 +234,7 @@ export const MODELES_SCOUTING = [
       eleve: [18, 30, 30],
     },
     composantes: [],
+    sub_regles: [],
   },
 ];
 
@@ -240,12 +264,11 @@ export const REGLES_DEFAUT = [
   { id: "R20", groupe: "Évaluation globale", si: { assists_per_90: "faible", crossing_accuracy: "faible", progressive_carries_per_90: "faible" }, alors: "faible", poids: 1.0 },
 ];
 
-// Joueurs fictifs pour tester rapidement
+// Ailiers droits fictifs pour tester rapidement
 export const EXEMPLES = [
   {
-    nom: "Profil Équilibré",
+    nom: "Profil équilibré",
     joueurNom: "M. Diallo",
-    poste: "Ailier Droit (RW)",
     valeurs: {
       goals_per_90: 0.5,
       assists_per_90: 0.3,
@@ -268,9 +291,8 @@ export const EXEMPLES = [
     },
   },
   {
-    nom: "Profil Faible",
+    nom: "Profil faible",
     joueurNom: "K. Martin",
-    poste: "Ailier Droit (RW)",
     valeurs: {
       goals_per_90: 0.05,
       assists_per_90: 0.03,
@@ -293,9 +315,8 @@ export const EXEMPLES = [
     },
   },
   {
-    nom: "Profil Élite",
+    nom: "Profil élite",
     joueurNom: "L. Yamal (Sim.)",
-    poste: "Ailier Droit (RW)",
     valeurs: {
       goals_per_90: 0.8,
       assists_per_90: 0.45,

@@ -163,3 +163,135 @@ export function slugifyKey(label) {
     .replace(/^_+|_+$/g, "");
   return base || `critere_${Date.now()}`;
 }
+
+/**
+ * Génère une base de règles Mamdani pour les composantes directes d'une variable ou composante.
+ */
+export function genererReglesComposantes(composantes, groupe = "Sous-système") {
+  const n = composantes.length;
+  if (n === 0) return [];
+
+  const niveaux = [
+    ["faible", 0],
+    ["moyen", 1],
+    ["eleve", 2],
+  ];
+  const poidsTotal = composantes.reduce(
+    (acc, c) => acc + Math.max(0.05, Number(c.poids ?? 1)),
+    0
+  );
+
+  if (n <= 3) {
+    let combos = [[]];
+    for (let i = 0; i < n; i++) {
+      const next = [];
+      for (const prefix of combos) {
+        for (const niv of niveaux) {
+          next.push([...prefix, niv]);
+        }
+      }
+      combos = next;
+    }
+
+    return combos.map((combo, idx) => {
+      const si = {};
+      let scorePondere = 0;
+      combo.forEach(([nivNom, nivVal], i) => {
+        const comp = composantes[i];
+        si[comp.key] = nivNom;
+        scorePondere += nivVal * Math.max(0.05, Number(comp.poids ?? 1));
+      });
+      const moyenne = scorePondere / poidsTotal;
+      let alors = "moyen";
+      if (moyenne < 0.67) alors = "faible";
+      else if (moyenne > 1.33) alors = "eleve";
+
+      return {
+        id: `S${idx + 1}`,
+        groupe,
+        si,
+        alors,
+        poids: 1.0,
+      };
+    });
+  }
+
+  const regles = [];
+  let idx = 1;
+  for (const c of composantes) {
+    const w = Math.min(1.0, Math.max(0.1, Number(c.poids ?? 1)));
+    for (const niv of ["faible", "moyen", "eleve"]) {
+      regles.push({
+        id: `S${idx++}`,
+        groupe,
+        si: { [c.key]: niv },
+        alors: niv,
+        poids: w,
+      });
+    }
+  }
+  return regles;
+}
+
+export function cleCombinaison(si, composantes) {
+  return composantes.map((c) => `${c.key}:${(si && si[c.key]) || ""}`).join("|");
+}
+
+/**
+ * Liste toutes les 3^N combinaisons possibles des composantes (jusqu'à N=4 -> 81).
+ */
+export function listerCombinaisons(composantes) {
+  const n = composantes.length;
+  if (n === 0 || n > 4) return [];
+  const niveaux = ["faible", "moyen", "eleve"];
+  let combos = [{}];
+  for (const c of composantes) {
+    const next = [];
+    for (const prefix of combos) {
+      for (const niv of niveaux) {
+        next.push({ ...prefix, [c.key]: niv });
+      }
+    }
+    combos = next;
+  }
+  return combos.map((si) => ({
+    cle: cleCombinaison(si, composantes),
+    si,
+  }));
+}
+
+/**
+ * Vérifie que toutes les 3^N combinaisons complètes sont définies dans sub_regles.
+ */
+export function verifierCompletudeCombinaisons(composantes, subRegles = []) {
+  const n = composantes.length;
+  if (n === 0) return { applicable: false, totalAttendu: 0, definies: 0, estComplet: true };
+  if (n > 4) {
+    return {
+      applicable: false,
+      totalAttendu: 0,
+      definies: subRegles.length,
+      estComplet: subRegles.length > 0,
+    };
+  }
+  const toutes = listerCombinaisons(composantes);
+  const presentes = new Set();
+  for (const r of subRegles) {
+    const si = r.si || {};
+    if (
+      Object.keys(si).length === n &&
+      composantes.every((c) => si[c.key] === "faible" || si[c.key] === "moyen" || si[c.key] === "eleve") &&
+      (r.alors === "faible" || r.alors === "moyen" || r.alors === "eleve" || r.alors === "excellent")
+    ) {
+      presentes.add(cleCombinaison(si, composantes));
+    }
+  }
+  return {
+    applicable: true,
+    totalAttendu: toutes.length,
+    definies: presentes.size,
+    estComplet: presentes.size === toutes.length,
+  };
+}
+
+
