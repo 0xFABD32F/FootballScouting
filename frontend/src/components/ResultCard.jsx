@@ -1,46 +1,73 @@
-export default function ResultCard({ resultat }) {
-  const { score, categorie, points_forts, points_faibles } = resultat;
+export default function ResultCard({ resultat, joueurNom, poste }) {
+  const { score, categorie, degres_categorie, points_forts, points_faibles } = resultat;
+  const catClass = categorie.toLowerCase();
+  const f = degres_categorie?.faible ?? 0;
+  const m = degres_categorie?.moyen ?? 0;
+  const ex = degres_categorie?.excellent ?? 0;
 
   return (
     <div className="carte">
-      <h2>Résultat</h2>
+      <div className="result-hero">
+        <div className={`score-ring ${catClass}`}>
+          <div className="score-val">{score.toFixed(1)}</div>
+          <div className="score-max">/ 100</div>
+        </div>
 
-      <div className="score-bloc">
-        <div className="score">{score.toFixed(2)}</div>
-        <div className="sur-cent">/ 100</div>
-        <span className={`badge ${categorie.toLowerCase()}`}>{categorie}</span>
+        <div className="result-summary">
+          <div className="player-badge-row">
+            <span className="player-name">{joueurNom || "Joueur observé"}</span>
+            <span className="poste-pill">{poste || "Ailier Droit (RW)"}</span>
+            <span className={`badge ${catClass}`}>{categorie}</span>
+          </div>
+
+          <p className="note" style={{ marginBottom: 8 }}>
+            Degrés d'appartenance complémentaires du verdict (Σ = {(f + m + ex).toFixed(2)}) :
+          </p>
+
+          <div className="comp-stacked-bar" style={{ height: 9, marginBottom: 7 }}>
+            <div className="seg-faible" style={{ width: `${f * 100}%` }} />
+            <div className="seg-moyen" style={{ width: `${m * 100}%` }} />
+            <div className="seg-eleve" style={{ width: `${ex * 100}%` }} />
+          </div>
+
+          <div className="comp-pills">
+            <span className="tag-f">Faible : {(f * 100).toFixed(0)}%</span>
+            <span className="tag-m">Moyen : {(m * 100).toFixed(0)}%</span>
+            <span className="tag-e">Excellent : {(ex * 100).toFixed(0)}%</span>
+          </div>
+        </div>
       </div>
 
       <div className="deux-colonnes">
         <div>
-          <h3>Points forts</h3>
+          <h3>Points forts identifiés</h3>
           {points_forts.length === 0 ? (
-            <p className="vide">Aucun point fort marqué</p>
+            <p className="note">Aucun point fort nettement dominant</p>
           ) : (
-            <ul className="liste fort">
+            <div className="pill-list">
               {points_forts.map((p) => (
-                <li key={p}>{p}</li>
+                <span key={p} className="stat-pill fort">
+                  ▲ {p}
+                </span>
               ))}
-            </ul>
+            </div>
           )}
         </div>
         <div>
-          <h3>Points faibles</h3>
+          <h3>Axes d'amélioration</h3>
           {points_faibles.length === 0 ? (
-            <p className="vide">Aucun point faible marqué</p>
+            <p className="note">Aucun point faible critique</p>
           ) : (
-            <ul className="liste faible">
+            <div className="pill-list">
               {points_faibles.map((p) => (
-                <li key={p}>{p}</li>
+                <span key={p} className="stat-pill faible">
+                  ▼ {p}
+                </span>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       </div>
-
-      <p className="note">
-        Avec la défuzzification par centroïde, le score reste entre environ 13 et 87.
-      </p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 """Interprétation du résultat : catégorie, points forts et points faibles."""
-from .membership import triangular
+from .membership import evaluer_ensembles_complementaires
 from .variables import ENTREES, SORTIE
 
 NOMS_CATEGORIES = {"faible": "Faible", "moyen": "Moyen", "excellent": "Excellent"}
@@ -7,12 +7,12 @@ NOMS_CATEGORIES = {"faible": "Faible", "moyen": "Moyen", "excellent": "Excellent
 
 def categorie(score):
     """Catégorie = ensemble de sortie qui a le plus fort degré au score obtenu."""
-    degres = {nom: triangular(score, *params) for nom, params in SORTIE["ensembles"].items()}
+    degres = evaluer_ensembles_complementaires(score, SORTIE["ensembles"])
     meilleur = max(degres, key=degres.get)
     return NOMS_CATEGORIES[meilleur], degres
 
 
-def points_forts_faibles(degres):
+def points_forts_faibles(degres, labels=None):
     """degres = résultat de fuzzifier_joueur.
 
     Pour chaque statistique, on regarde l'ensemble dominant (le plus fort degré) :
@@ -24,7 +24,12 @@ def points_forts_faibles(degres):
     forts, faibles = [], []
     for nom, d in degres.items():
         dominant = max(ordre, key=lambda e: d[e])
-        label = ENTREES[nom]["label"]
+        if labels and nom in labels:
+            label = labels[nom]
+        elif nom in ENTREES:
+            label = ENTREES[nom]["label"]
+        else:
+            label = nom
         if dominant == "eleve":
             forts.append(label)
         elif dominant == "faible":
