@@ -1,7 +1,4 @@
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -9,8 +6,6 @@ import {
   RadarChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from "recharts";
 
 export default function StatsChart({ variables, valeursUtilisees }) {
@@ -29,84 +24,81 @@ export default function StatsChart({ variables, valeursUtilisees }) {
   });
 
   return (
-    <div className="charts-grid-2">
-      <div className="carte">
-        <h2>Radar tactique du joueur</h2>
-        <p className="note">Signature athlétique & technique normalisée sur l'ensemble des critères actifs.</p>
-        <div style={{ height: 290 }}>
+    <div className="glass-sheet">
+      <div className="sheet-head">
+        <h2>Profil tactique et valeurs retenues</h2>
+        <span style={{ fontSize: "0.8rem", color: "var(--chalk-muted)" }}>
+          {variables.length} critères ramenés sur 0–100 %
+        </span>
+      </div>
+
+      <div className="two-col-split" style={{ alignItems: "center" }}>
+        <div style={{ height: 280 }}>
           <ResponsiveContainer>
-            <RadarChart data={data} outerRadius="72%">
-              <PolarGrid stroke="rgba(255,255,255,0.14)" />
+            <RadarChart data={data} outerRadius="74%">
+              <PolarGrid stroke="rgba(239,243,239,0.14)" />
               <PolarAngleAxis
                 dataKey="name"
-                tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                tick={{ fill: "#eff3ef", fontSize: 11 }}
               />
               <PolarRadiusAxis
                 angle={30}
                 domain={[0, 100]}
-                tick={{ fill: "#64748b", fontSize: 10 }}
+                tick={{ fill: "#73867b", fontSize: 10 }}
               />
               <Tooltip
                 contentStyle={{
-                  background: "rgba(6, 22, 16, 0.92)",
-                  border: "1px solid rgba(52,211,153,0.35)",
-                  borderRadius: 10,
-                  color: "#f8fafc",
+                  background: "#0f2219",
+                  border: "1px solid rgba(239,243,239,0.24)",
+                  borderRadius: 6,
+                  color: "#eff3ef",
+                  fontSize: 12,
                 }}
                 formatter={(value, _name, item) => [
-                  `${item.payload.valeur} ${item.payload.unit} (${value}%)`,
+                  `${item.payload.valeur} ${item.payload.unit} (${value} %)`,
                   item.payload.fullLabel,
                 ]}
               />
               <Radar
                 name="Profil"
                 dataKey="pourcentage"
-                stroke="#34d399"
-                fill="#10b981"
-                fillOpacity={0.35}
+                stroke="#e2a83b"
+                fill="#e2a83b"
+                fillOpacity={0.26}
                 strokeWidth={2}
               />
             </RadarChart>
           </ResponsiveContainer>
         </div>
-      </div>
 
-      <div className="carte">
-        <h2>Critères normalisés ({variables.length})</h2>
-        <p className="note">Valeur ramenée en % du domaine (inclut les sorties calculées des sous-SIF).</p>
-        <div style={{ height: 290 }}>
-          <ResponsiveContainer>
-            <BarChart data={data} layout="vertical" margin={{ left: 6, right: 18 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-              <XAxis
-                type="number"
-                domain={[0, 100]}
-                unit="%"
-                tick={{ fill: "#94a3b8", fontSize: 11 }}
-                stroke="rgba(255,255,255,0.2)"
-              />
-              <YAxis
-                type="category"
-                dataKey="name"
-                width={110}
-                tick={{ fill: "#e2e8f0", fontSize: 11 }}
-                stroke="rgba(255,255,255,0.2)"
-              />
-              <Tooltip
-                contentStyle={{
-                  background: "rgba(6, 22, 16, 0.92)",
-                  border: "1px solid rgba(52,211,153,0.35)",
-                  borderRadius: 10,
-                  color: "#f8fafc",
-                }}
-                formatter={(value, _name, item) => [
-                  `${item.payload.valeur} ${item.payload.unit} (${value}%)`,
-                  item.payload.fullLabel,
-                ]}
-              />
-              <Bar dataKey="pourcentage" fill="#22d3ee" radius={[0, 6, 6, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Critère</th>
+                <th className="num">Valeur</th>
+                <th className="num">Indice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((row) => (
+                <tr key={row.fullLabel}>
+                  <td>
+                    {row.fullLabel}
+                    {row.compose && (
+                      <span style={{ display: "block", fontSize: "0.73rem", color: "var(--sub-fis-cyan)" }}>
+                        Calculé par sous-SIF
+                      </span>
+                    )}
+                  </td>
+                  <td className="num">
+                    {row.valeur} {row.unit}
+                  </td>
+                  <td className="num">{row.pourcentage.toFixed(0)} %</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

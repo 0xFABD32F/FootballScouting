@@ -75,7 +75,6 @@ export default function App() {
   const [erreur, setErreur] = useState("");
   const [chargement, setChargement] = useState(false);
 
-  // Persister les critères et règles du scouter
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_VARS, JSON.stringify(variables));
@@ -92,7 +91,6 @@ export default function App() {
     }
   }, [regles]);
 
-  // Assurer que toute nouvelle entrée ou composante possède une valeur initiale
   useEffect(() => {
     setValeurs((prev) => {
       const next = { ...prev };
@@ -212,14 +210,14 @@ export default function App() {
 
   return (
     <>
-      {/* Motif terrain de football tactique en arrière-plan */}
-      <div className="stadium-backdrop" aria-hidden="true">
+      {/* Tracé tactique du terrain en arrière-plan (repère spatial du sujet) */}
+      <div className="pitch-backdrop" aria-hidden="true">
         <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
-          <g fill="none" stroke="rgba(52, 211, 153, 0.35)" strokeWidth="1.5">
-            <rect x="60" y="50" width="1080" height="700" rx="8" />
+          <g fill="none" stroke="rgba(239, 243, 239, 0.25)" strokeWidth="1.25">
+            <rect x="60" y="50" width="1080" height="700" />
             <line x1="600" y1="50" x2="600" y2="750" />
             <circle cx="600" cy="400" r="105" />
-            <circle cx="600" cy="400" r="4" fill="rgba(52, 211, 153, 0.45)" />
+            <circle cx="600" cy="400" r="3" fill="rgba(239, 243, 239, 0.35)" />
             <rect x="60" y="210" width="165" height="380" />
             <rect x="60" y="300" width="60" height="200" />
             <rect x="975" y="210" width="165" height="380" />
@@ -230,155 +228,184 @@ export default function App() {
         </svg>
       </div>
 
-      <div className="page">
-        <header className="hero-header">
-          <div className="hero-brand">
-            <div className="hero-crest" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="1.8">
-                <circle cx="12" cy="12" r="9.5" />
-                <polygon points="12,6.5 16.5,9.8 14.8,15.2 9.2,15.2 7.5,9.8" />
-                <line x1="12" y1="2.5" x2="12" y2="6.5" />
-                <line x1="21" y1="9" x2="16.5" y2="9.8" />
-                <line x1="17.5" y1="19.5" x2="14.8" y2="15.2" />
-                <line x1="6.5" y1="19.5" x2="9.2" y2="15.2" />
-                <line x1="3" y1="9" x2="7.5" y2="9.8" />
+      <div className="desk-shell">
+        <header className="desk-topbar">
+          <div className="brand-lockup">
+            <div className="brand-mark" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2a83b" strokeWidth="1.75">
+                <rect x="2.5" y="4" width="19" height="16" rx="1" />
+                <line x1="12" y1="4" x2="12" y2="20" />
+                <circle cx="12" cy="12" r="3.2" />
               </svg>
             </div>
-            <div className="hero-title-group">
-              <h1>ScoutLab Fuzzy</h1>
-              <p>
-                Scouting Football & Logique Floue Hiérarchique • {variables.length} critères actifs
-                {nbComposees > 0 ? ` (${nbComposees} composé${nbComposees > 1 ? "s" : ""})` : ""}
+            <div>
+              <h1 className="brand-title">ScoutLab — Repérage par logique floue</h1>
+              <p className="brand-subtitle">
+                {variables.length} critères actifs
+                {nbComposees > 0 ? ` dont ${nbComposees} avec sous-système flou` : ""} — inférence de Mamdani par centroïde
               </p>
             </div>
           </div>
 
-          <div className="hero-actions">
-            <nav className="nav-tabs" aria-label="Navigation principale">
-              <button
-                type="button"
-                className={`nav-tab ${onglet === "evaluation" ? "actif" : ""}`}
-                onClick={() => setOnglet("evaluation")}
-              >
-                Évaluation joueur
-              </button>
-              <button
-                type="button"
-                className={`nav-tab ${onglet === "criteres" ? "actif" : ""}`}
-                onClick={() => setOnglet("criteres")}
-              >
-                Critères & Fonctions d'appartenance
-              </button>
-            </nav>
-          </div>
+          <nav className="tab-strip" role="tablist" aria-label="Vues de la console">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={onglet === "evaluation"}
+              className="tab-btn"
+              onClick={() => setOnglet("evaluation")}
+            >
+              Évaluation joueur
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={onglet === "criteres"}
+              className="tab-btn"
+              onClick={() => setOnglet("criteres")}
+            >
+              Critères et fonctions d'appartenance
+            </button>
+          </nav>
         </header>
 
-        <div className="scouter-bar">
-          <div className="scouter-bar-left">
-            <span className="scouter-bar-label">Philosophie Scouter :</span>
+        <div className="philosophy-strip">
+          <div className="philosophy-group">
+            <span className="strip-label">Grille d'analyse :</span>
             <button
               type="button"
-              className={`secondaire ${variables.length === 6 && nbComposees === 0 ? "actif-pill" : ""}`}
+              className={`btn-secondary ${variables.length === 6 && nbComposees === 0 ? "is-active" : ""}`}
               onClick={() => appliquerProfilScouter("standard")}
             >
-              Ailier Classique (6)
+              Ailier classique (6)
             </button>
             <button
               type="button"
-              className={`secondaire ${variables.some((v) => v.key === "acceleration") && variables.length === 7 ? "actif-pill" : ""}`}
+              className={`btn-secondary ${variables.some((v) => v.key === "acceleration") && variables.length === 7 ? "is-active" : ""}`}
               onClick={() => appliquerProfilScouter("explosif")}
             >
-              Ailier Explosif (+ Accélération SIF)
+              Ailier explosif avec Accélération
             </button>
             <button
               type="button"
-              className={`secondaire ${variables.length >= 9 ? "actif-pill" : ""}`}
+              className={`btn-secondary ${variables.length >= 9 ? "is-active" : ""}`}
               onClick={() => appliquerProfilScouter("complet")}
             >
-              Scouting Avancé (9 critères)
+              Grille étendue (9)
             </button>
           </div>
 
-          <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
-            Degrés complémentaires garantis : <strong style={{ color: "#6ee7b7" }}>Σ μ(x) = 1.00</strong>
+          <div className="complement-note">
+            Partition complémentaire : la somme des degrés vaut 1,00 sur chaque critère.
           </div>
         </div>
 
-        {onglet === "evaluation" ? (
-          <div className="grille">
-            <div>
-              <StatsForm
-                variables={variables}
-                valeurs={valeurs}
-                setValeurs={setValeurs}
-                composantesValeurs={composantesValeurs}
-                setComposantesValeurs={setComposantesValeurs}
-                joueurNom={joueurNom}
-                setJoueurNom={setJoueurNom}
-                poste={poste}
-                setPoste={setPoste}
-                onSubmit={lancerEvaluation}
-                onEditVariable={ouvrirEditeurCritere}
-                onOpenStudio={() => setOnglet("criteres")}
-                chargement={chargement}
-                valeursCalculees={resultat?.valeurs_utilisees}
-              />
+        <main>
+          {onglet === "evaluation" ? (
+            <div className="desk-workspace">
+              <section aria-label="Saisie de la fiche joueur">
+                <StatsForm
+                  variables={variables}
+                  valeurs={valeurs}
+                  setValeurs={setValeurs}
+                  composantesValeurs={composantesValeurs}
+                  setComposantesValeurs={setComposantesValeurs}
+                  joueurNom={joueurNom}
+                  setJoueurNom={setJoueurNom}
+                  poste={poste}
+                  setPoste={setPoste}
+                  onSubmit={lancerEvaluation}
+                  onEditVariable={ouvrirEditeurCritere}
+                  onOpenStudio={() => setOnglet("criteres")}
+                  chargement={chargement}
+                  valeursCalculees={resultat?.valeurs_utilisees}
+                />
+              </section>
+
+              <section className="report-stack" aria-label="Rapport de repérage" aria-live="polite">
+                {erreur && (
+                  <div className="glass-sheet alert-box error" role="alert">
+                    <strong>Évaluation impossible :</strong> {erreur}. Vérifiez les bornes saisies puis relancez l'analyse.
+                  </div>
+                )}
+
+                {!resultat && !erreur && (
+                  <div className="glass-sheet">
+                    <div className="sheet-head">
+                      <h2>Feuille de verdict</h2>
+                      <button type="button" className="btn-secondary" onClick={() => setOnglet("criteres")}>
+                        Régler les critères
+                      </button>
+                    </div>
+                    <p className="sheet-lead">
+                      Renseignez les données du joueur à gauche (ou sélectionnez un profil type), puis cliquez sur « Évaluer le profil » pour calculer son score sur 100 et la partition complémentaire de chaque critère.
+                    </p>
+                    <div className="empty-specimen" aria-hidden="true">
+                      <div className="verdict-header" style={{ borderBottom: "none", marginBottom: 0, paddingBottom: 0 }}>
+                        <div className="verdict-score-block">
+                          <span className="verdict-number">—</span>
+                          <span className="verdict-denom">/ 100</span>
+                        </div>
+                        <div className="verdict-meta">
+                          <div className="verdict-title-row">
+                            <span className="verdict-player">{joueurNom || "Joueur observé"}</span>
+                            <span className="verdict-poste">{poste}</span>
+                          </div>
+                          <div className="partition-track">
+                            <div className="seg-low" style={{ width: "20%" }} />
+                            <div className="seg-mid" style={{ width: "45%" }} />
+                            <div className="seg-high" style={{ width: "35%" }} />
+                          </div>
+                          <div className="partition-readout">
+                            <span>Aperçu de la répartition complémentaire (Faible, Moyen, Excellent)</span>
+                            <span>Σ = 1,00</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {resultat && (
+                  <>
+                    <ResultCard
+                      resultat={resultat}
+                      joueurNom={joueurNom}
+                      poste={poste}
+                    />
+                    <StatsChart
+                      variables={variables}
+                      valeursUtilisees={resultat.valeurs_utilisees}
+                    />
+                    <MembershipChart
+                      variables={variables}
+                      degres={resultat.degres}
+                    />
+                    <SubSystemsPanel sousSystemes={resultat.sous_systemes} />
+                    <AggregatedChart
+                      courbe={resultat.courbe_agregee}
+                      score={resultat.score}
+                    />
+                    <RulesTable
+                      regles={resultat.regles_activees}
+                      variables={variables}
+                    />
+                  </>
+                )}
+              </section>
             </div>
-
-            <div className="resultats">
-              {erreur && <div className="carte erreur">Erreur : {erreur}</div>}
-
-              {!resultat && !erreur && (
-                <div className="carte vide">
-                  <h2 style={{ justifyContent: "center" }}>Prêt pour l'analyse tactique</h2>
-                  <p className="note" style={{ marginBottom: 14 }}>
-                    Ajustez les statistiques du joueur (et les composantes des critères composés comme l'Accélération), puis cliquez sur « Évaluer le profil joueur ».
-                  </p>
-                  <button type="button" className="secondaire" onClick={() => setOnglet("criteres")}>
-                    Personnaliser les critères & fonctions d'appartenance
-                  </button>
-                </div>
-              )}
-
-              {resultat && (
-                <>
-                  <ResultCard
-                    resultat={resultat}
-                    joueurNom={joueurNom}
-                    poste={poste}
-                  />
-                  <StatsChart
-                    variables={variables}
-                    valeursUtilisees={resultat.valeurs_utilisees}
-                  />
-                  <MembershipChart
-                    variables={variables}
-                    degres={resultat.degres}
-                  />
-                  <SubSystemsPanel sousSystemes={resultat.sous_systemes} />
-                  <AggregatedChart
-                    courbe={resultat.courbe_agregee}
-                    score={resultat.score}
-                  />
-                  <RulesTable
-                    regles={resultat.regles_activees}
-                    variables={variables}
-                  />
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          <CriteriaStudio
-            variables={variables}
-            setVariables={setVariables}
-            regles={regles}
-            setRegles={setRegles}
-            selectedKey={selectedKey}
-            setSelectedKey={setSelectedKey}
-            onResetDefaults={() => appliquerProfilScouter("standard")}
-          />
-        )}
+          ) : (
+            <CriteriaStudio
+              variables={variables}
+              setVariables={setVariables}
+              regles={regles}
+              setRegles={setRegles}
+              selectedKey={selectedKey}
+              setSelectedKey={setSelectedKey}
+              onResetDefaults={() => appliquerProfilScouter("standard")}
+            />
+          )}
+        </main>
       </div>
     </>
   );

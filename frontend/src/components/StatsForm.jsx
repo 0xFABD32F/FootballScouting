@@ -15,17 +15,17 @@ function BarreComplementaire({ valeur, ensembles }) {
   const somme = (f + m + e).toFixed(2);
 
   return (
-    <div className="comp-bar-wrap">
-      <div className="comp-stacked-bar">
-        <div className="seg-faible" style={{ width: `${f * 100}%` }} />
-        <div className="seg-moyen" style={{ width: `${m * 100}%` }} />
-        <div className="seg-eleve" style={{ width: `${e * 100}%` }} />
+    <div className="partition-meter">
+      <div className="partition-track">
+        <div className="seg-low" style={{ width: `${f * 100}%` }} />
+        <div className="seg-mid" style={{ width: `${m * 100}%` }} />
+        <div className="seg-high" style={{ width: `${e * 100}%` }} />
       </div>
-      <div className="comp-pills">
-        <span className="tag-f">F {f.toFixed(2)}</span>
-        <span className="tag-m">M {m.toFixed(2)}</span>
-        <span className="tag-e">É {e.toFixed(2)}</span>
-        <span className="tag-sum">Σ {somme}</span>
+      <div className="partition-readout">
+        <span className="readout-low">Faible {f.toFixed(2)}</span>
+        <span className="readout-mid">Moyen {m.toFixed(2)}</span>
+        <span className="readout-high">Élevé {e.toFixed(2)}</span>
+        <span className="readout-sum">Σ {somme}</span>
       </div>
     </div>
   );
@@ -116,9 +116,9 @@ export default function StatsForm({
           const n = Number(raw);
           const errKey = `${v.key}.${c.key}`;
           if (raw === "" || Number.isNaN(n)) {
-            nouvellesErreurs[errKey] = "Nombre requis";
+            nouvellesErreurs[errKey] = "Saisissez un nombre valide";
           } else if (n < c.min || n > c.max) {
-            nouvellesErreurs[errKey] = `Entre ${c.min} et ${c.max}`;
+            nouvellesErreurs[errKey] = `Valeur attendue entre ${c.min} et ${c.max}`;
           } else {
             compsFinales[v.key][c.key] = n;
           }
@@ -127,9 +127,9 @@ export default function StatsForm({
         const raw = String(valeurs[v.key] ?? "").trim().replace(",", ".");
         const n = Number(raw);
         if (raw === "" || Number.isNaN(n)) {
-          nouvellesErreurs[v.key] = "Nombre requis";
+          nouvellesErreurs[v.key] = "Saisissez un nombre valide";
         } else if (n < v.min || n > v.max) {
-          nouvellesErreurs[v.key] = `Doit être entre ${v.min} et ${v.max}`;
+          nouvellesErreurs[v.key] = `Valeur attendue entre ${v.min} et ${v.max}`;
         } else {
           valsFinales[v.key] = n;
         }
@@ -143,31 +143,32 @@ export default function StatsForm({
   }
 
   return (
-    <form onSubmit={soumettre} className="carte">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <h2 style={{ margin: 0 }}>Fiche & Critères du joueur</h2>
-        <button type="button" className="ghost-btn" onClick={onOpenStudio}>
-          + Critère / MF
+    <form onSubmit={soumettre} className="glass-sheet" noValidate>
+      <div className="sheet-head">
+        <h2>Fiche du joueur</h2>
+        <button type="button" className="btn-text" onClick={onOpenStudio}>
+          Gérer les critères
         </button>
       </div>
 
-      <div className="player-meta-grid">
+      <div className="meta-row">
         <div>
-          <label style={{ fontSize: "0.74rem", color: "#94a3b8", display: "block", marginBottom: 3 }}>
-            Nom du joueur
+          <label className="field-label" htmlFor="joueur-nom">
+            Joueur observé
           </label>
           <input
+            id="joueur-nom"
             type="text"
             value={joueurNom}
             onChange={(e) => setJoueurNom(e.target.value)}
-            placeholder="Ex: L. Yamal"
+            placeholder="Nom du joueur"
           />
         </div>
         <div>
-          <label style={{ fontSize: "0.74rem", color: "#94a3b8", display: "block", marginBottom: 3 }}>
-            Poste observé
+          <label className="field-label" htmlFor="joueur-poste">
+            Poste
           </label>
-          <select value={poste} onChange={(e) => setPoste(e.target.value)}>
+          <select id="joueur-poste" value={poste} onChange={(e) => setPoste(e.target.value)}>
             <option value="Ailier Droit (RW)">Ailier Droit (RW)</option>
             <option value="Ailier Gauche (LW)">Ailier Gauche (LW)</option>
             <option value="Milieu Offensif (MOC)">Milieu Offensif (MOC)</option>
@@ -176,12 +177,12 @@ export default function StatsForm({
         </div>
       </div>
 
-      <div className="exemples">
+      <div className="preset-row" aria-label="Exemples de profils">
         {EXEMPLES.map((ex) => (
           <button
             type="button"
             key={ex.nom}
-            className="secondaire"
+            className="btn-secondary"
             onClick={() => appliquerExemple(ex)}
           >
             {ex.nom}
@@ -189,143 +190,158 @@ export default function StatsForm({
         ))}
       </div>
 
-      {variables.map((v) => {
-        const comps = v.composantes || [];
-        const estCompose = comps.length > 0;
-        const valCourante = valeurs[v.key] ?? String((v.min + v.max) / 2);
-        const step = Math.max(0.01, Number(((v.max - v.min) / 100).toFixed(3)));
-        const scoreCalcule = valeursCalculees && valeursCalculees[v.key];
+      <div>
+        {variables.map((v) => {
+          const comps = v.composantes || [];
+          const estCompose = comps.length > 0;
+          const valCourante = valeurs[v.key] ?? String((v.min + v.max) / 2);
+          const step = Math.max(0.01, Number(((v.max - v.min) / 100).toFixed(3)));
+          const scoreCalcule = valeursCalculees && valeursCalculees[v.key];
+          const inputId = `stat-${v.key}`;
+          const errId = `err-${v.key}`;
 
-        return (
-          <div
-            key={v.key}
-            className={`critere-card ${estCompose ? "compose" : ""}`}
-          >
-            <div className="critere-header">
-              <div>
-                <span className="critere-title">{v.label}</span>
-                <span className="critere-domain">
-                  ({v.min} → {v.max}{v.unit ? ` ${v.unit}` : ""})
-                </span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                {estCompose && (
-                  <span className="badge-sif">
-                    SIF ({comps.length} comp.)
+          return (
+            <div key={v.key} className="criterion-row">
+              <div className="criterion-top">
+                <div>
+                  <label className="criterion-name" htmlFor={estCompose ? undefined : inputId}>
+                    {v.label}
+                  </label>
+                  <span className="criterion-range">
+                    [{v.min} à {v.max}{v.unit ? ` ${v.unit}` : ""}]
                   </span>
-                )}
-                <button
-                  type="button"
-                  className="ghost-btn"
-                  onClick={() => onEditVariable(v.key)}
-                  title="Ajuster la fonction d'appartenance ou ses composantes"
-                >
-                  MF
-                </button>
-              </div>
-            </div>
-
-            {!estCompose ? (
-              <>
-                <div className="critere-input-row">
-                  <input
-                    type="range"
-                    min={v.min}
-                    max={v.max}
-                    step={step}
-                    value={Math.min(v.max, Math.max(v.min, Number(String(valCourante).replace(",", ".")) || v.min))}
-                    onChange={(e) => changerValeur(v.key, e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={valCourante}
-                    onChange={(e) => changerValeur(v.key, e.target.value)}
-                    className={erreurs[v.key] ? "invalide" : ""}
-                  />
                 </div>
-                {erreurs[v.key] && <em className="erreur-champ">{erreurs[v.key]}</em>}
-                <BarreComplementaire
-                  valeur={String(valCourante).replace(",", ".")}
-                  ensembles={v.ensembles}
-                />
-              </>
-            ) : (
-              <>
-                {scoreCalcule !== undefined && (
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      fontSize: "0.8rem",
-                      background: "rgba(16,185,129,0.12)",
-                      border: "1px solid rgba(52,211,153,0.3)",
-                      borderRadius: 9,
-                      padding: "6px 10px",
-                      marginBottom: 8,
-                    }}
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {estCompose && (
+                    <span className="sub-fis-tag">Sous-SIF ({comps.length})</span>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-text"
+                    onClick={() => onEditVariable(v.key)}
+                    title={`Régler la fonction d'appartenance de ${v.label}`}
                   >
-                    <span style={{ color: "#cbd5e1" }}>Sortie sous-SIF calculée :</span>
-                    <strong style={{ color: "#6ee7b7" }}>
-                      {Number(scoreCalcule).toFixed(2)} {v.unit}
-                    </strong>
-                  </div>
-                )}
-
-                <div className="composantes-list">
-                  {comps.map((c) => {
-                    const compVal =
-                      (composantesValeurs[v.key] && composantesValeurs[v.key][c.key]) ??
-                      String(Number(((c.min + c.max) / 2).toFixed(2)));
-                    const compStep = Math.max(0.01, Number(((c.max - c.min) / 100).toFixed(3)));
-                    const errKey = `${v.key}.${c.key}`;
-
-                    return (
-                      <div key={c.key} className="composante-item">
-                        <div className="critere-header" style={{ marginBottom: 6 }}>
-                          <div>
-                            <span style={{ fontSize: "0.83rem", fontWeight: 600 }}>{c.label}</span>
-                            <span className="critere-domain">
-                              ({c.min} → {c.max}{c.unit ? ` ${c.unit}` : ""})
-                            </span>
-                          </div>
-                          {c.inverser && <span className="badge-inverser">Bas = fort</span>}
-                        </div>
-                        <div className="critere-input-row">
-                          <input
-                            type="range"
-                            min={c.min}
-                            max={c.max}
-                            step={compStep}
-                            value={Math.min(c.max, Math.max(c.min, Number(String(compVal).replace(",", ".")) || c.min))}
-                            onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
-                          />
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={compVal}
-                            onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
-                            className={erreurs[errKey] ? "invalide" : ""}
-                          />
-                        </div>
-                        {erreurs[errKey] && <em className="erreur-champ">{erreurs[errKey]}</em>}
-                        <BarreComplementaire
-                          valeur={String(compVal).replace(",", ".")}
-                          ensembles={c.ensembles}
-                        />
-                      </div>
-                    );
-                  })}
+                    Régler
+                  </button>
                 </div>
-              </>
-            )}
-          </div>
-        );
-      })}
+              </div>
 
-      <button type="submit" className="submit-btn" disabled={chargement}>
-        {chargement ? "Inférence floue en cours..." : "Évaluer le profil joueur"}
+              {!estCompose ? (
+                <>
+                  <div className="criterion-controls">
+                    <input
+                      type="range"
+                      aria-label={`Curseur ${v.label}`}
+                      min={v.min}
+                      max={v.max}
+                      step={step}
+                      value={Math.min(
+                        v.max,
+                        Math.max(v.min, Number(String(valCourante).replace(",", ".")) || v.min)
+                      )}
+                      onChange={(e) => changerValeur(v.key, e.target.value)}
+                    />
+                    <input
+                      id={inputId}
+                      type="text"
+                      inputMode="decimal"
+                      value={valCourante}
+                      onChange={(e) => changerValeur(v.key, e.target.value)}
+                      className={erreurs[v.key] ? "invalide" : ""}
+                      aria-invalid={Boolean(erreurs[v.key])}
+                      aria-describedby={erreurs[v.key] ? errId : undefined}
+                    />
+                  </div>
+                  {erreurs[v.key] && (
+                    <span id={errId} className="field-error" role="alert">
+                      {erreurs[v.key]}
+                    </span>
+                  )}
+                  <BarreComplementaire
+                    valeur={String(valCourante).replace(",", ".")}
+                    ensembles={v.ensembles}
+                  />
+                </>
+              ) : (
+                <>
+                  {scoreCalcule !== undefined && (
+                    <div className="sub-computed-line">
+                      <span>Valeur calculée par le sous-système</span>
+                      <strong>
+                        {Number(scoreCalcule).toFixed(2)} {v.unit}
+                      </strong>
+                    </div>
+                  )}
+
+                  <div className="sub-components-block">
+                    {comps.map((c) => {
+                      const compVal =
+                        (composantesValeurs[v.key] && composantesValeurs[v.key][c.key]) ??
+                        String(Number(((c.min + c.max) / 2).toFixed(2)));
+                      const compStep = Math.max(0.01, Number(((c.max - c.min) / 100).toFixed(3)));
+                      const errKey = `${v.key}.${c.key}`;
+                      const compInputId = `stat-${v.key}-${c.key}`;
+                      const compErrId = `err-${v.key}-${c.key}`;
+
+                      return (
+                        <div key={c.key}>
+                          <div className="criterion-top" style={{ marginBottom: 4 }}>
+                            <div>
+                              <label className="criterion-name" htmlFor={compInputId} style={{ fontSize: "0.85rem" }}>
+                                {c.label}
+                              </label>
+                              <span className="criterion-range">
+                                [{c.min} à {c.max}{c.unit ? ` ${c.unit}` : ""}]
+                                {c.inverser ? " — bas optimal" : ""}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="criterion-controls">
+                            <input
+                              type="range"
+                              aria-label={`Curseur ${c.label}`}
+                              min={c.min}
+                              max={c.max}
+                              step={compStep}
+                              value={Math.min(
+                                c.max,
+                                Math.max(c.min, Number(String(compVal).replace(",", ".")) || c.min)
+                              )}
+                              onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
+                            />
+                            <input
+                              id={compInputId}
+                              type="text"
+                              inputMode="decimal"
+                              value={compVal}
+                              onChange={(e) => changerComposante(v.key, c.key, e.target.value)}
+                              className={erreurs[errKey] ? "invalide" : ""}
+                              aria-invalid={Boolean(erreurs[errKey])}
+                              aria-describedby={erreurs[errKey] ? compErrId : undefined}
+                            />
+                          </div>
+                          {erreurs[errKey] && (
+                            <span id={compErrId} className="field-error" role="alert">
+                              {erreurs[errKey]}
+                            </span>
+                          )}
+                          <BarreComplementaire
+                            valeur={String(compVal).replace(",", ".")}
+                            ensembles={c.ensembles}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <button type="submit" className="btn-primary" style={{ width: "100%", marginTop: 12 }} disabled={chargement}>
+        {chargement ? "Évaluation en cours..." : "Évaluer le profil"}
       </button>
     </form>
   );

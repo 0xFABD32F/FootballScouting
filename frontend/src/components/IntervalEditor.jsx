@@ -4,7 +4,7 @@ import MembershipPreviewChart from "./MembershipPreviewChart";
 const SETS_META = [
   { key: "faible", titre: "Faible", cls: "faible" },
   { key: "moyen", titre: "Moyen", cls: "moyen" },
-  { key: "eleve", titre: "Élevé / Fort", cls: "eleve" },
+  { key: "eleve", titre: "Élevé", cls: "eleve" },
 ];
 
 export default function IntervalEditor({
@@ -31,10 +31,6 @@ export default function IntervalEditor({
     });
   }
 
-  function appliquerRuspini(modeInverse = inverser) {
-    onChange(partitionRuspini(min, max, modeInverse));
-  }
-
   return (
     <div>
       <div
@@ -46,46 +42,49 @@ export default function IntervalEditor({
           gap: 8,
         }}
       >
-        <span className="note" style={{ margin: 0 }}>
-          Définition des triangles (a ≤ b ≤ c) — normalisés automatiquement pour que Σ = 1.
+        <span style={{ color: "var(--chalk-muted)", fontSize: "0.83rem" }}>
+          Triangles (a ≤ b ≤ c) normalisés automatiquement pour garantir Σ = 1,00.
         </span>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           <button
             type="button"
-            className="secondaire"
-            onClick={() => appliquerRuspini(inverser)}
+            className="btn-secondary"
+            onClick={() => onChange(partitionRuspini(min, max, inverser))}
           >
             Partition auto (Ruspini)
           </button>
           {onToggleInverser && (
             <button
               type="button"
-              className={`secondaire ${inverser ? "actif-pill" : ""}`}
+              className={`btn-secondary ${inverser ? "is-active" : ""}`}
               onClick={() => {
                 const next = !inverser;
                 onToggleInverser(next);
                 onChange(partitionRuspini(min, max, next));
               }}
-              title="Utile par ex. pour un temps de réaction : plus la valeur est petite, meilleur est le joueur"
+              title="Utile par exemple pour un temps de réaction : plus la valeur est basse, meilleur est le joueur"
             >
-              {inverser ? "Sens inversé actif (bas = fort)" : "Inverser (bas = meilleur)"}
+              {inverser ? "Sens inversé (bas optimal)" : "Inverser le sens"}
             </button>
           )}
         </div>
       </div>
 
-      <div className="interval-grid">
+      <div className="interval-row-grid">
         {SETS_META.map((s) => {
           const [a, b, c] = ensembles[s.key] || [min, min, max];
           return (
-            <div key={s.key} className={`interval-box ${s.cls}`}>
+            <div key={s.key} className={`interval-column ${s.cls}`}>
               <strong style={{ fontSize: "0.86rem" }}>{s.titre}</strong>
-              <div className="abc-inputs">
-                {["a (début)", "b (sommet)", "c (fin)"].map((lbl, idx) => (
-                  <div key={lbl} className="abc-field">
-                    <label>{lbl}</label>
+              <div className="abc-grid">
+                {["a", "b", "c"].map((lbl, idx) => (
+                  <div key={lbl}>
+                    <label className="field-label" style={{ fontSize: "0.73rem" }}>
+                      {lbl === "a" ? "Début a" : lbl === "b" ? "Sommet b" : "Fin c"}
+                    </label>
                     <input
                       type="number"
+                      aria-label={`${s.titre} ${lbl}`}
                       step={step}
                       min={min}
                       max={max}
@@ -101,17 +100,16 @@ export default function IntervalEditor({
       </div>
 
       {!verification.valide && (
-        <div className="alert-error">
+        <div className="alert-box error" role="alert">
           {verification.erreurs.map((err, i) => (
-            <div key={i}>• {err}</div>
+            <div key={i}>{err}</div>
           ))}
         </div>
       )}
 
       {verification.valide && !verification.couvertureComplete && (
-        <div className="alert-warning">
-          Attention : une zone du domaine [{min}, {max}] n'est couverte par aucun triangle.
-          Utilisez « Partition auto » ou élargissez les intervalles pour éviter les trous.
+        <div className="alert-box warn" role="status">
+          Une portion du domaine [{min}, {max}] n'est couverte par aucun triangle. Utilisez « Partition auto (Ruspini) » ou élargissez les intervalles.
         </div>
       )}
 

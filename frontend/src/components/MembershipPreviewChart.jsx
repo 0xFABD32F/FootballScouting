@@ -20,7 +20,7 @@ export default function MembershipPreviewChart({
   min,
   max,
   unit = "",
-  hauteur = 210,
+  hauteur = 200,
   valeurInitiale,
 }) {
   const milieu = Number(((min + max) / 2).toFixed(2));
@@ -44,29 +44,29 @@ export default function MembershipPreviewChart({
   const somme = (degresTest.faible + degresTest.moyen + degresTest.eleve).toFixed(2);
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: 14 }}>
       <div style={{ height: hauteur }}>
         <ResponsiveContainer>
-          <AreaChart data={courbe} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+          <AreaChart data={courbe} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(239,243,239,0.08)" />
             <XAxis
               dataKey="x"
               type="number"
               domain={[min, max]}
-              tick={{ fill: "#94a3b8", fontSize: 11 }}
-              stroke="rgba(255,255,255,0.2)"
+              tick={{ fill: "#a3b3aa", fontSize: 11 }}
+              stroke="rgba(239,243,239,0.2)"
             />
             <YAxis
               domain={[0, 1]}
-              tick={{ fill: "#94a3b8", fontSize: 11 }}
-              stroke="rgba(255,255,255,0.2)"
+              tick={{ fill: "#a3b3aa", fontSize: 11 }}
+              stroke="rgba(239,243,239,0.2)"
             />
             <Tooltip
               contentStyle={{
-                background: "rgba(6, 22, 16, 0.92)",
-                border: "1px solid rgba(52,211,153,0.35)",
-                borderRadius: 10,
-                color: "#f8fafc",
+                background: "#0f2219",
+                border: "1px solid rgba(239,243,239,0.24)",
+                borderRadius: 6,
+                color: "#eff3ef",
                 fontSize: 12,
               }}
               formatter={(v) => Number(v).toFixed(3)}
@@ -77,9 +77,9 @@ export default function MembershipPreviewChart({
               type="linear"
               dataKey="faible"
               name="Faible"
-              stroke="#fb7185"
-              fill="#fb7185"
-              fillOpacity={0.18}
+              stroke="#d96b75"
+              fill="#d96b75"
+              fillOpacity={0.14}
               strokeWidth={2}
               isAnimationActive={false}
             />
@@ -87,9 +87,9 @@ export default function MembershipPreviewChart({
               type="linear"
               dataKey="moyen"
               name="Moyen"
-              stroke="#fbbf24"
-              fill="#fbbf24"
-              fillOpacity={0.18}
+              stroke="#e2a83b"
+              fill="#e2a83b"
+              fillOpacity={0.14}
               strokeWidth={2}
               isAnimationActive={false}
             />
@@ -97,15 +97,15 @@ export default function MembershipPreviewChart({
               type="linear"
               dataKey="eleve"
               name="Élevé"
-              stroke="#34d399"
-              fill="#34d399"
-              fillOpacity={0.2}
+              stroke="#4cc38a"
+              fill="#4cc38a"
+              fillOpacity={0.16}
               strokeWidth={2}
               isAnimationActive={false}
             />
             <ReferenceLine
               x={valBornee}
-              stroke="#e2e8f0"
+              stroke="#eff3ef"
               strokeDasharray="4 3"
               strokeWidth={1.5}
             />
@@ -116,10 +116,8 @@ export default function MembershipPreviewChart({
       <div
         style={{
           marginTop: 10,
-          padding: "10px 12px",
-          borderRadius: 12,
-          background: "rgba(0,0,0,0.24)",
-          border: "1px solid rgba(255,255,255,0.08)",
+          paddingTop: 10,
+          borderTop: "1px solid var(--chalk-line)",
         }}
       >
         <div
@@ -128,29 +126,29 @@ export default function MembershipPreviewChart({
             justifyContent: "space-between",
             alignItems: "center",
             gap: 10,
-            marginBottom: 6,
-            fontSize: "0.8rem",
+            marginBottom: 4,
+            fontSize: "0.82rem",
+            fontVariantNumeric: "tabular-nums",
           }}
         >
-          <span style={{ color: "#cbd5e1" }}>
-            Simulation complémentaire à <strong>{valBornee}</strong> {unit}
+          <span style={{ color: "var(--chalk-muted)" }}>
+            Simulation à <strong style={{ color: "var(--chalk-ink)" }}>{valBornee} {unit}</strong>
           </span>
-          <span className="tag-sum" style={{ fontFamily: "var(--mono)", fontSize: "0.76rem", color: "#6ee7b7" }}>
-            Σ = {somme}
-          </span>
+          <span className="readout-sum">Σ = {somme}</span>
         </div>
         <input
           type="range"
+          aria-label="Simuler une valeur sur la courbe d'appartenance"
           min={min}
           max={max}
           step={step}
           value={valBornee}
           onChange={(e) => setTestVal(Number(e.target.value))}
         />
-        <div className="comp-pills" style={{ marginTop: 6 }}>
-          <span className="tag-f">Faible : {degresTest.faible.toFixed(2)}</span>
-          <span className="tag-m">Moyen : {degresTest.moyen.toFixed(2)}</span>
-          <span className="tag-e">Élevé : {degresTest.eleve.toFixed(2)}</span>
+        <div className="partition-readout" style={{ marginTop: 4 }}>
+          <span className="readout-low">Faible {degresTest.faible.toFixed(2)}</span>
+          <span className="readout-mid">Moyen {degresTest.moyen.toFixed(2)}</span>
+          <span className="readout-high">Élevé {degresTest.eleve.toFixed(2)}</span>
         </div>
       </div>
     </div>

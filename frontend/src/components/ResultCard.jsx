@@ -6,65 +6,69 @@ export default function ResultCard({ resultat, joueurNom, poste }) {
   const ex = degres_categorie?.excellent ?? 0;
 
   return (
-    <div className="carte">
-      <div className="result-hero">
-        <div className={`score-ring ${catClass}`}>
-          <div className="score-val">{score.toFixed(1)}</div>
-          <div className="score-max">/ 100</div>
+    <div className="glass-sheet verdict-sheet">
+      <div className="verdict-header">
+        <div className="verdict-score-block">
+          <span className="verdict-number">{score.toFixed(1)}</span>
+          <span className="verdict-denom">/ 100</span>
         </div>
 
-        <div className="result-summary">
-          <div className="player-badge-row">
-            <span className="player-name">{joueurNom || "Joueur observé"}</span>
-            <span className="poste-pill">{poste || "Ailier Droit (RW)"}</span>
-            <span className={`badge ${catClass}`}>{categorie}</span>
+        <div className="verdict-meta">
+          <div className="verdict-title-row">
+            <h2 className="verdict-player">{joueurNom || "Joueur observé"}</h2>
+            <span className="verdict-poste">{poste || "Ailier Droit (RW)"}</span>
+            <span className={`status-tag ${catClass}`}>{categorie}</span>
           </div>
 
-          <p className="note" style={{ marginBottom: 8 }}>
-            Degrés d'appartenance complémentaires du verdict (Σ = {(f + m + ex).toFixed(2)}) :
-          </p>
-
-          <div className="comp-stacked-bar" style={{ height: 9, marginBottom: 7 }}>
-            <div className="seg-faible" style={{ width: `${f * 100}%` }} />
-            <div className="seg-moyen" style={{ width: `${m * 100}%` }} />
-            <div className="seg-eleve" style={{ width: `${ex * 100}%` }} />
-          </div>
-
-          <div className="comp-pills">
-            <span className="tag-f">Faible : {(f * 100).toFixed(0)}%</span>
-            <span className="tag-m">Moyen : {(m * 100).toFixed(0)}%</span>
-            <span className="tag-e">Excellent : {(ex * 100).toFixed(0)}%</span>
+          <div className="partition-meter" style={{ marginTop: 6 }}>
+            <div className="partition-track" style={{ height: 8 }}>
+              <div className="seg-low" style={{ width: `${f * 100}%` }} />
+              <div className="seg-mid" style={{ width: `${m * 100}%` }} />
+              <div className="seg-high" style={{ width: `${ex * 100}%` }} />
+            </div>
+            <div className="partition-readout">
+              <span className="readout-low">Faible {(f * 100).toFixed(0)} %</span>
+              <span className="readout-mid">Moyen {(m * 100).toFixed(0)} %</span>
+              <span className="readout-high">Excellent {(ex * 100).toFixed(0)} %</span>
+              <span className="readout-sum">Σ {(f + m + ex).toFixed(2)}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="deux-colonnes">
+      <div className="two-col-split scouting-lists">
         <div>
-          <h3>Points forts identifiés</h3>
+          <h3>Points d'appui</h3>
           {points_forts.length === 0 ? (
-            <p className="note">Aucun point fort nettement dominant</p>
+            <p style={{ color: "var(--chalk-muted)", fontSize: "0.86rem" }}>
+              Aucun critère nettement dominant
+            </p>
           ) : (
-            <div className="pill-list">
+            <ul className="trait-list">
               {points_forts.map((p) => (
-                <span key={p} className="stat-pill fort">
-                  ▲ {p}
-                </span>
+                <li key={p} className="trait-item">
+                  <span className="trait-dot high" aria-hidden="true" />
+                  <span>{p}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
         <div>
-          <h3>Axes d'amélioration</h3>
+          <h3>Axes de progression</h3>
           {points_faibles.length === 0 ? (
-            <p className="note">Aucun point faible critique</p>
+            <p style={{ color: "var(--chalk-muted)", fontSize: "0.86rem" }}>
+              Aucun déficit critique relevé
+            </p>
           ) : (
-            <div className="pill-list">
+            <ul className="trait-list">
               {points_faibles.map((p) => (
-                <span key={p} className="stat-pill faible">
-                  ▼ {p}
-                </span>
+                <li key={p} className="trait-item">
+                  <span className="trait-dot low" aria-hidden="true" />
+                  <span>{p}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </div>

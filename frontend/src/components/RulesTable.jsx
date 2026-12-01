@@ -3,8 +3,13 @@ export default function RulesTable({ regles, variables = [] }) {
   const labelsMap = Object.fromEntries(variables.map((v) => [v.key, v.court || v.label]));
 
   return (
-    <div className="carte">
-      <h2>Règles activées ({regles.length})</h2>
+    <div className="glass-sheet">
+      <div className="sheet-head">
+        <h2>Règles activées ({regles.length})</h2>
+        <span style={{ fontSize: "0.8rem", color: "var(--chalk-muted)" }}>
+          Triées par force d'activation décroissante
+        </span>
+      </div>
       <div className="table-wrap">
         <table>
           <thead>
@@ -13,7 +18,7 @@ export default function RulesTable({ regles, variables = [] }) {
               <th>Groupe</th>
               <th>Conditions (SI)</th>
               <th>Conclusion</th>
-              <th>Force</th>
+              <th className="num">Force</th>
             </tr>
           </thead>
           <tbody>
@@ -21,7 +26,7 @@ export default function RulesTable({ regles, variables = [] }) {
               <tr key={r.id}>
                 <td><code>{r.id}</code></td>
                 <td>{r.groupe}</td>
-                <td style={{ color: "#cbd5e1", fontSize: "0.8rem" }}>
+                <td style={{ color: "var(--chalk-muted)", fontSize: "0.82rem" }}>
                   {r.si
                     ? Object.entries(r.si)
                         .map(([k, ens]) => `${labelsMap[k] || k} = ${ens}`)
@@ -29,15 +34,13 @@ export default function RulesTable({ regles, variables = [] }) {
                     : "—"}
                 </td>
                 <td>
-                  <span className={`badge ${r.alors}`}>{r.alors}</span>
+                  <span className={`status-tag ${r.alors}`}>{r.alors}</span>
                 </td>
-                <td style={{ minWidth: 110 }}>
-                  <div className="barre-fond">
-                    <div className="barre" style={{ width: `${r.force * 100}%` }} />
-                  </div>
-                  <span style={{ fontFamily: "var(--mono)", fontSize: "0.8rem" }}>
-                    {r.force.toFixed(3)}
+                <td className="num" style={{ minWidth: 150 }}>
+                  <span className="force-track" aria-hidden="true">
+                    <span className="force-fill" style={{ display: "block", width: `${r.force * 100}%` }} />
                   </span>
+                  <span>{r.force.toFixed(3)}</span>
                 </td>
               </tr>
             ))}
